@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin-access
+Disallow: /admin.html
+Disallow: /login.html
+Disallow: /portal.html
+
+Sitemap: https://manrealestateandlogisticsllc.com/sitemap.xml
