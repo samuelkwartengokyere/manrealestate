@@ -325,4 +325,13 @@ export async function init() {
   } catch (error) {
     root.innerHTML = `<div class="empty card"><h3>Property not available</h3><p class="hint">${esc(error.message)}</p><p style="margin-top:16px"><a class="btn btn-primary" href="/properties.html">Back to Properties</a></p></div>`;
   }
+
+  if (!window.__mrlPropLiveBound) {
+    window.__mrlPropLiveBound = true;
+    window.addEventListener('mrl:live-update', () => {
+      const hasInput = Array.from(root.querySelectorAll('input[type="text"], input[type="email"], input[type="tel"], textarea'))
+        .some((el) => el.value && el.value.trim().length > 0);
+      if (!hasInput) init();
+    });
+  }
 }

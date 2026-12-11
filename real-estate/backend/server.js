@@ -19,6 +19,7 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const { readSession } = require('./lib');
 const { get } = require('./db');
+const { ensureFreshFromSupabase } = require('./integrations');
 const { mount } = require('./routes');
 
 const app = express();
@@ -46,6 +47,16 @@ app.use((req, res, next) => {
   if (!data) return next();
   const user = get('SELECT * FROM users WHERE id = ?', [data.uid]);
   if (user && user.status === 'active') req.user = user;
+  next();
+});
+
+app.use('/api', async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  if (req.method === 'GET' && req.path !== '/health') {
+    try {
+      await ensureFreshFromSupabase({ includeOps: !req.path.startsWith('/public') });
+    } catch { /* never block request */ }
+  }
   next();
 });
 

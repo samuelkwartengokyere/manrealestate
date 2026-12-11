@@ -166,32 +166,39 @@ export async function init() {
     };
   });
 
-  try {
-    const [numbers, featured, meta] = await Promise.all([
-      api('/api/public/stats'),
-      api('/api/public/properties?featured=1&pageSize=8'),
-      getSiteMeta()
-    ]);
+  let latestMeta = null;
+  const loadHomeData = async (metaOverride = null) => {
+    try {
+      const [numbers, featured, meta] = await Promise.all([
+        api('/api/public/stats'),
+        api('/api/public/properties?featured=1&pageSize=8'),
+        metaOverride ? Promise.resolve(metaOverride) : getSiteMeta()
+      ]);
 
-    if (meta) {
-      applyHomeCms(meta);
-      if (Array.isArray(meta.siteContent?.heroSlides) && meta.siteContent.heroSlides.length) {
-        mountHeroSlider(meta.siteContent.heroSlides);
+      if (meta) {
+        latestMeta = meta;
+        applyHomeCms(meta);
+        if (Array.isArray(meta.siteContent?.heroSlides) && meta.siteContent.heroSlides.length) {
+          mountHeroSlider(meta.siteContent.heroSlides);
+        }
       }
-      window.addEventListener('mrl:lang', () => applyHomeCms(meta));
-    }
 
-    const items = [
-      [numbers.homes, 'Available move-in-ready properties'],
-      ['US-Wide', 'Housing & expedited freight coverage'],
-      [numbers.cities, 'US cities with active listings'],
-      ['Direct', 'Dedicated human coordination']
-    ];
-    stats.innerHTML = items.map(([n, label]) => `<article class="card stat"><b>${n}</b><span>${label}</span></article>`).join('');
-    homes.innerHTML = featured.data.map(homeCard).join('') || '<div class="empty card"><h3>No featured properties available</h3><p>Submit a housing request and our team will locate a home for you.</p></div>';
-  } catch (error) {
-    stats.innerHTML = `<p class="hint">${esc(error.message)}</p>`;
-  }
+      const items = [
+        [numbers.homes, 'Available move-in-ready properties'],
+        ['US-Wide', 'Housing & expedited freight coverage'],
+        [numbers.cities, 'US cities with active listings'],
+        ['Direct', 'Dedicated human coordination']
+      ];
+      stats.innerHTML = items.map(([n, label]) => `<article class="card stat"><b>${n}</b><span>${label}</span></article>`).join('');
+      homes.innerHTML = featured.data.map(homeCard).join('') || '<div class="empty card"><h3>No featured properties available</h3><p>Submit a housing request and our team will locate a home for you.</p></div>';
+    } catch (error) {
+      if (!stats.innerHTML) stats.innerHTML = `<p class="hint">${esc(error.message)}</p>`;
+    }
+  };
+
+  await loadHomeData();
+  window.addEventListener('mrl:lang', () => { if (latestMeta) applyHomeCms(latestMeta); });
+  window.addEventListener('mrl:live-update', (e) => loadHomeData(e.detail || null));
 
   document.querySelector('#search')?.addEventListener('submit', (event) => {
     event.preventDefault();

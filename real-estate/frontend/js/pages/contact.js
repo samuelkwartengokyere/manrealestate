@@ -7,19 +7,28 @@ function digits(phone) {
 }
 
 export async function init() {
+  const applyMeta = (meta) => {
+    const company = meta?.company || {};
+    const phone = company.phone || '+1 (484) 406-5788';
+    const email = company.email || 'manrealestate@manrealestateandlogisticsllc.com';
+    const actions = document.querySelector('#company-actions');
+    if (actions) {
+      const d = digits(phone);
+      actions.innerHTML = `
+        <a class="btn btn-primary btn-sm" href="tel:+${d}">Call</a>
+        <a class="btn btn-emerald btn-sm" href="sms:+${d}">Text (SMS)</a>
+        <a class="btn btn-ghost btn-sm" href="https://wa.me/${d}" target="_blank" rel="noreferrer">WhatsApp</a>
+        <a class="btn btn-ghost btn-sm" href="mailto:${esc(email)}">Email</a>`;
+    }
+    return { phone, email };
+  };
+
   const meta = (await getSiteMeta()) || { company: {}, countries: [] };
-  const company = meta.company || {};
-  const phone = company.phone || '+1 (484) 406-5788';
-  const email = company.email || 'manrealestate@manrealestateandlogisticsllc.com';
-  const actions = document.querySelector('#company-actions');
-  if (actions) {
-    const d = digits(phone);
-    actions.innerHTML = `
-      <a class="btn btn-primary btn-sm" href="tel:+${d}">Call</a>
-      <a class="btn btn-emerald btn-sm" href="sms:+${d}">Text (SMS)</a>
-      <a class="btn btn-ghost btn-sm" href="https://wa.me/${d}" target="_blank" rel="noreferrer">WhatsApp</a>
-      <a class="btn btn-ghost btn-sm" href="mailto:${esc(email)}">Email</a>`;
-  }
+  let { phone } = applyMeta(meta);
+  window.addEventListener('mrl:live-update', (e) => {
+    const updated = applyMeta(e.detail || {});
+    phone = updated.phone;
+  });
 
   const whitestown = meta.countries.flatMap((c) => c.branches).find((b) => b.name === 'Whitestown')
     || meta.countries.flatMap((c) => c.branches)[0];

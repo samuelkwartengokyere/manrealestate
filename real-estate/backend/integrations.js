@@ -651,6 +651,253 @@ async function syncToSupabase() {
   return results;
 }
 
+// ==================== REAL-TIME LIVE VERSION & BI-DIRECTIONAL SUPABASE SYNC ====================
+let hasPulledOnce = false;
+let lastPullAt = 0;
+let inflightPull = null;
+
+function bumpLiveVersion() {
+  const version = String(Date.now());
+  try {
+    run(
+      "INSERT INTO settings (key, value) VALUES ('live_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      [version]
+    );
+  } catch { /* ignore */ }
+  return version;
+}
+
+function getLocalLiveVersion() {
+  try {
+    return get("SELECT value FROM settings WHERE key = 'live_version'")?.value || '0';
+  } catch {
+    return '0';
+  }
+}
+
+async function pullTablesFromSupabase(base, key, includeOps = false) {
+  const headers = supabaseAuthHeaders(key);
+  const fetchJson = async (path) => {
+    const r = await fetch(`${base}/rest/v1/${path}`, { headers });
+    if (!r.ok) return null;
+    return r.json().catch(() => null);
+  };
+
+  const localBranch = get("SELECT id FROM branches WHERE name = 'Whitestown' LIMIT 1")
+    || get('SELECT id FROM branches ORDER BY id LIMIT 1');
+  const branchId = localBranch?.id || 1;
+
+  const queries = [
+    fetchJson('settings?select=key,value'),
+    fetchJson('properties?select=*&order=id.asc')
+  ];
+  if (includeOps) {
+    queries.push(
+      fetchJson('enquiries?select=*&order=id.desc&limit=100'),
+      fetchJson('applications?select=*&order=id.desc&limit=100'),
+      fetchJson('transport_jobs?select=*&order=id.desc&limit=100')
+    );
+  }
+
+  const [settingsRows, propRows, enqRows, appRows, jobRows] = await Promise.all(queries);
+
+  if (Array.isArray(settingsRows) && settingsRows.length) {
+    for (const row of settingsRows) {
+      if (!row || !row.key) continue;
+      if (row.key.startsWith('supabase_') && !row.value) continue;
+      run(
+        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        [row.key, String(row.value ?? '')]
+      );
+    }
+  }
+
+  if (Array.isArray(propRows) && propRows.length) {
+    for (const p of propRows) {
+      if (!p || !p.code) continue;
+      const acc = typeof p.accessibility === 'string' ? p.accessibility : JSON.stringify(p.accessibility || []);
+      const am = typeof p.amenities === 'string' ? p.amenities : JSON.stringify(p.amenities || []);
+      const feat = p.featured ? 1 : 0;
+      const existing = get('SELECT id FROM properties WHERE code = ?', [p.code]);
+      if (existing) {
+        run(
+          `UPDATE properties SET title=?, type=?, programme=?, description=?, address=?, city=?, region=?,
+            bedrooms=?, bathrooms=?, size_sqm=?, rent_amount=?, currency=?, deposit_amount=?, frequency=?,
+            tenure=?, status=?, listing_status=?, verification_status=?, accessibility=?, accessibility_verified_by=?,
+            accessibility_verified_at=?, amenities=?, cover_image=?, lat=?, lng=?, featured=?,
+            modification_note=?, modification_estimate=?, modification_noted_on=?, updated_at=?
+           WHERE id = ?`,
+          [p.title, p.type, p.programme || 'commercial', p.description || null, p.address || null, p.city, p.region || null,
+            p.bedrooms ?? 1, p.bathrooms ?? 1, p.size_sqm ?? null, p.rent_amount ?? 0, p.currency || 'USD',
+            p.deposit_amount ?? null, p.frequency || 'monthly', p.tenure || 'rental', p.status || 'available',
+            p.listing_status || 'published', p.verification_status || 'verified', acc, p.accessibility_verified_by || null,
+            p.accessibility_verified_at || null, am, p.cover_image || null, p.lat ?? null, p.lng ?? null, feat,
+            p.modification_note || null, p.modification_estimate ?? null, p.modification_noted_on || null,
+            p.updated_at || nowIso(), existing.id]
+        );
+        if (p.cover_image) {
+          const firstImg = get('SELECT id FROM property_images WHERE property_id = ? ORDER BY sort_order LIMIT 1', [existing.id]);
+          if (firstImg) run('UPDATE property_images SET url = ? WHERE id = ?', [p.cover_image, firstImg.id]);
+          else run('INSERT INTO property_images (property_id, url, caption, sort_order) VALUES (?, ?, ?, 0)', [existing.id, p.cover_image, 'Main view']);
+        }
+      } else {
+        const newId = Number(run(
+          `INSERT INTO properties (
+            code, branch_id, title, type, programme, description, address, city, region,
+            bedrooms, bathrooms, size_sqm, rent_amount, currency, deposit_amount, frequency, tenure, status,
+            listing_status, verification_status, accessibility, accessibility_verified_by, accessibility_verified_at,
+            amenities, cover_image, lat, lng, featured, modification_note, modification_estimate, modification_noted_on,
+            created_at, updated_at
+          ) VALUES (${new Array(33).fill('?').join(',')})`,
+          [p.code, branchId, p.title, p.type, p.programme || 'commercial', p.description || null, p.address || null,
+            p.city, p.region || null, p.bedrooms ?? 1, p.bathrooms ?? 1, p.size_sqm ?? null, p.rent_amount ?? 0,
+            p.currency || 'USD', p.deposit_amount ?? null, p.frequency || 'monthly', p.tenure || 'rental',
+            p.status || 'available', p.listing_status || 'published', p.verification_status || 'verified', acc,
+            p.accessibility_verified_by || null, p.accessibility_verified_at || null, am, p.cover_image || null,
+            p.lat ?? null, p.lng ?? null, feat, p.modification_note || null, p.modification_estimate ?? null,
+            p.modification_noted_on || null, p.created_at || nowIso(), p.updated_at || nowIso()]
+        ).lastInsertRowid);
+        if (p.cover_image) {
+          run('INSERT INTO property_images (property_id, url, caption, sort_order) VALUES (?, ?, ?, 0)', [newId, p.cover_image, 'Main view']);
+        }
+      }
+    }
+  }
+
+  if (Array.isArray(enqRows) && enqRows.length) {
+    for (const e of enqRows) {
+      if (!e || !e.id) continue;
+      const existing = get('SELECT id FROM enquiries WHERE id = ?', [e.id]);
+      if (existing) {
+        run('UPDATE enquiries SET status = ?, reply = ? WHERE id = ?', [e.status || 'open', e.reply || null, e.id]);
+      } else {
+        run(
+          `INSERT INTO enquiries (id, kind, name, email, phone, subject, message, branch_id, status, reply, callback, whatsapp, needs_transport, auto_reply, client_type, recipient_type, sms_opt_in, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [e.id, e.kind || 'contact', e.name || null, e.email || null, e.phone || null, e.subject || null,
+            e.message || '', branchId, e.status || 'open', e.reply || null, e.callback ? 1 : 0, e.whatsapp || null,
+            e.needs_transport ? 1 : 0, e.auto_reply || null, e.client_type || null, e.recipient_type || 'organization',
+            e.sms_opt_in ? 1 : 0, e.created_at || nowIso()]
+        );
+      }
+    }
+  }
+
+  if (Array.isArray(appRows) && appRows.length) {
+    for (const a of appRows) {
+      if (!a || !a.reference) continue;
+      const existing = get('SELECT id FROM applications WHERE reference = ?', [a.reference]);
+      if (existing) {
+        run('UPDATE applications SET status = ?, decision_reason = ?, decided_at = ?, updated_at = ? WHERE id = ?',
+          [a.status || 'submitted', a.decision_reason || null, a.decided_at || null, a.updated_at || nowIso(), existing.id]);
+      } else {
+        run(
+          `INSERT INTO applications (
+            reference, branch_id, full_name, email, phone, id_type, id_ref, category, status,
+            household_size, adults, children, income_monthly, currency, employment, current_housing,
+            preferred_city, preferred_type, bedrooms_needed, budget, needs_transport, commute_note,
+            urgency, accessibility_needs, narrative, decision_reason, decided_at, created_at, updated_at
+          ) VALUES (${new Array(29).fill('?').join(',')})`,
+          [a.reference, branchId, a.full_name, a.email, a.phone || null, a.id_type || null, a.id_ref || null,
+            a.category || 'general', a.status || 'submitted', a.household_size ?? 1, a.adults ?? null, a.children ?? null,
+            a.income_monthly ?? null, a.currency || 'USD', a.employment || null, a.current_housing || null,
+            a.preferred_city || null, a.preferred_type || null, a.bedrooms_needed ?? null, a.budget ?? null,
+            a.needs_transport ? 1 : 0, a.commute_note || null, a.urgency || 'medium', a.accessibility_needs || null,
+            a.narrative || null, a.decision_reason || null, a.decided_at || null, a.created_at || nowIso(), a.updated_at || nowIso()]
+        );
+      }
+    }
+  }
+
+  if (Array.isArray(jobRows) && jobRows.length) {
+    for (const j of jobRows) {
+      if (!j || !j.reference) continue;
+      const existing = get('SELECT id FROM transport_jobs WHERE reference = ?', [j.reference]);
+      if (existing) {
+        run(
+          'UPDATE transport_jobs SET status=?, driver_name=?, vehicle=?, quoted_amount=?, proof=?, scheduled_for=?, updated_at=? WHERE id=?',
+          [j.status || 'quote_requested', j.driver_name || null, j.vehicle || null, j.quoted_amount ?? null,
+            j.proof || null, j.scheduled_for || null, j.updated_at || nowIso(), existing.id]
+        );
+      } else {
+        run(
+          `INSERT INTO transport_jobs (
+            reference, type, status, branch_id, requester_name, requester_email, requester_phone,
+            pickup, dropoff, details, window_text, urgency, fleet, provider, driver_name, vehicle,
+            quoted_amount, currency, charge_to, proof, scheduled_for, created_at, updated_at
+          ) VALUES (${new Array(23).fill('?').join(',')})`,
+          [j.reference, j.type || 'logistics', j.status || 'quote_requested', branchId, j.requester_name || null,
+            j.requester_email || null, j.requester_phone || null, j.pickup || null, j.dropoff || null,
+            j.details || null, j.window_text || null, j.urgency || 'high', j.fleet || null, j.provider || null,
+            j.driver_name || null, j.vehicle || null, j.quoted_amount ?? null, j.currency || 'USD',
+            j.charge_to || 'customer', j.proof || null, j.scheduled_for || null, j.created_at || nowIso(), j.updated_at || nowIso()]
+        );
+      }
+    }
+  }
+}
+
+async function ensureFreshFromSupabase({ includeOps = false, force = false } = {}) {
+  if (!force && !process.env.VERCEL) return;
+  const cfg = getIntegrationConfig({ maskSecrets: false }).supabase;
+  const key = cfg.serviceRoleKey || cfg.anonKey;
+  if (!cfg.enabled || !cfg.url || !key) return;
+
+  const now = Date.now();
+  if (!force && hasPulledOnce && now - lastPullAt < 3000) return;
+
+  if (inflightPull) {
+    await inflightPull;
+    return;
+  }
+
+  const base = cfg.url.replace(/\/+$/, '');
+  inflightPull = (async () => {
+    try {
+      if (!hasPulledOnce || force) {
+        await pullTablesFromSupabase(base, key, true);
+        hasPulledOnce = true;
+        lastPullAt = Date.now();
+        return;
+      }
+      // Fast lightweight version check (~40ms) before pulling tables
+      const r = await fetch(`${base}/rest/v1/settings?key=eq.live_version&select=value&limit=1`, {
+        headers: supabaseAuthHeaders(key)
+      });
+      if (r.ok) {
+        const rows = await r.json().catch(() => []);
+        const remoteVer = rows?.[0]?.value || '0';
+        const localVer = getLocalLiveVersion();
+        if (remoteVer !== '0' && remoteVer !== localVer) {
+          await pullTablesFromSupabase(base, key, includeOps);
+        }
+      }
+      lastPullAt = Date.now();
+    } catch {
+      // Never break requests if Supabase is temporarily unreachable
+    } finally {
+      inflightPull = null;
+    }
+  })();
+
+  await Promise.race([inflightPull, new Promise((resolve) => setTimeout(resolve, 4500))]);
+}
+
+async function pushRealtimeChanges() {
+  const version = bumpLiveVersion();
+  const cfg = getIntegrationConfig({ maskSecrets: false }).supabase;
+  const key = cfg.serviceRoleKey || cfg.anonKey;
+  if (cfg.enabled && cfg.autoSync && cfg.url && key) {
+    await Promise.race([
+      syncToSupabase().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 5500))
+    ]);
+    hasPulledOnce = true;
+    lastPullAt = Date.now();
+  }
+  return version;
+}
+
 // Lightweight zero-dependency IMAP sync for GoDaddy Business Email (Microsoft 365 / GoDaddy Workspace)
 function decodeHeaderWord(str) {
   return String(str || '').replace(/=\?([^?]+)\?([BQ])\?([^?]+)\?=/gi, (_, _cs, enc, data) => {
@@ -842,6 +1089,7 @@ function syncGoDaddyInbox({ limit = 15 } = {}) {
 
 // Awaitable multi-channel admin alert dispatcher (works reliably on Vercel Serverless + local Node)
 async function dispatchMultiChannelAlert({ subject, textBody, clientEmail, clientName, clientConfirmBody }) {
+  bumpLiveVersion();
   const cfg = getIntegrationConfig({ maskSecrets: false });
   const adminEmail = cfg.email.adminTo || OFFICIAL_EMAIL;
   const tasks = [];
@@ -894,6 +1142,10 @@ module.exports = {
   sendSms,
   testSupabaseConnection,
   syncToSupabase,
+  ensureFreshFromSupabase,
+  pushRealtimeChanges,
+  bumpLiveVersion,
+  getLocalLiveVersion,
   syncGoDaddyInbox,
   dispatchMultiChannelAlert,
   logComm

@@ -83,6 +83,7 @@ export async function init() {
   });
 
   load(form);
+  window.addEventListener('mrl:live-update', () => load(form, { silent: true }));
 }
 
 function syncTabs(tabs, value) {
@@ -125,7 +126,7 @@ function renderChips(form) {
   });
 }
 
-async function load(form) {
+async function load(form, { silent = false } = {}) {
   const data = new FormData(form);
   const params = new URLSearchParams();
   for (const [key, value] of data.entries()) {
@@ -138,7 +139,9 @@ async function load(form) {
 
   const box = document.querySelector('#results');
   const pagerBox = document.querySelector('#pager');
-  box.innerHTML = '<div class="skel" style="height:310px"></div>'.repeat(4);
+  if (!silent) {
+    box.innerHTML = '<div class="skel" style="height:310px"></div>'.repeat(4);
+  }
 
   try {
     const result = await api(`/api/public/properties?${params}`);

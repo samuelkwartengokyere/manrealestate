@@ -14,7 +14,8 @@ const { mountTransport, createTransportJob } = require('./transport');
 const { mountSms } = require('./sms');
 const {
   OFFICIAL_EMAIL, getIntegrationConfig, sendEmail, sendSms,
-  testSupabaseConnection, syncToSupabase, syncGoDaddyInbox, dispatchMultiChannelAlert, logComm
+  testSupabaseConnection, syncToSupabase, pushRealtimeChanges, getLocalLiveVersion,
+  syncGoDaddyInbox, dispatchMultiChannelAlert, logComm
 } = require('./integrations');
 const {
   shapeProperty, propertyHealth, loadApplication, presentApplication, matchApplication,
@@ -398,16 +399,20 @@ function propertyWritable(body, existing) {
 
 function mount(app) {
   app.get('/api/health', (req, res) => res.json({ ok: true, name: 'Manrealestate and Logistics LLC' }));
+  app.get('/api/public/version', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.json({ version: getLocalLiveVersion() });
+  });
   app.get('/api/public/meta', asyncRoute((req, res) => {
-    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
-    res.json(meta());
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.json({ ...meta(), liveVersion: getLocalLiveVersion() });
   }));
   app.get('/api/public/site-content', asyncRoute((req, res) => {
-    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json(siteContent());
   }));
 
-  app.patch('/api/admin/site-content', requirePerm('settings.manage'), asyncRoute((req, res) => {
+  app.patch('/api/admin/site-content', requirePerm('settings.manage'), asyncRoute(async (req, res) => {
     const current = siteContent();
     const body = req.body || {};
     const next = { ...current };
@@ -458,12 +463,14 @@ function mount(app) {
     }
     run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', ['site_content', JSON.stringify(next)]);
     audit(req.user.id, 'site_content.update', 'settings', null, 'Public website content updated.');
+    await pushRealtimeChanges();
     res.json(next);
   }));
 
-  app.post('/api/admin/site-content/reset', requirePerm('settings.manage'), asyncRoute((req, res) => {
+  app.post('/api/admin/site-content/reset', requirePerm('settings.manage'), asyncRoute(async (req, res) => {
     run('DELETE FROM settings WHERE key = ?', ['site_content']);
     audit(req.user.id, 'site_content.reset', 'settings', null, 'Public website content reset to defaults.');
+    await pushRealtimeChanges();
     res.json(DEFAULT_SITE_CONTENT);
   }));
 
@@ -545,7 +552,7 @@ function mount(app) {
   }));
 
   app.get('/api/public/stats', asyncRoute((req, res) => {
-    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const homes = get(`SELECT COUNT(*) AS count FROM properties WHERE listing_status = 'published' AND verification_status = 'verified' AND status = 'available'`);
     const households = get(`SELECT COUNT(*) AS count FROM tenants WHERE status = 'active'`);
     const cities = get(`SELECT COUNT(DISTINCT city) AS count FROM properties WHERE listing_status = 'published'`);
@@ -556,7 +563,7 @@ function mount(app) {
   }));
 
   app.get('/api/public/properties', asyncRoute((req, res) => {
-    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const where = ["c.code = 'US'", "p.listing_status = 'published'", "p.verification_status = 'verified'", "p.status IN ('available', 'reserved')"];
     const params = [];
     if (req.query.state) { where.push('LOWER(p.region) = LOWER(?)'); params.push(text(req.query.state, 80)); }
@@ -878,7 +885,7 @@ function mount(app) {
     res.json({ data, total, ...page });
   }));
 
-  app.post('/api/properties', requirePerm('properties.write'), asyncRoute((req, res) => {
+  app.post('/api/properties', requirePerm('properties.write'), asyncRoute(async (req, res) => {
     const input = propertyWritable(req.body);
     guardBranch(req.user, input.branchId);
     if (input.listing === 'published' && !hasPerm(req.user, 'properties.publish')) fail(403, 'You cannot publish a listing.');
@@ -896,6 +903,7 @@ function mount(app) {
     if (input.coverImage) run('INSERT INTO property_images (property_id, url, caption, sort_order) VALUES (?, ?, ?, 0)', [id, input.coverImage, 'Cover']);
     if (input.secondaryImage) run('INSERT INTO property_images (property_id, url, caption, sort_order) VALUES (?, ?, ?, 1)', [id, input.secondaryImage, 'Interior']);
     audit(req.user.id, 'property.create', 'property', id, `${code} created.`);
+    await pushRealtimeChanges();
     res.status(201).json(shapeProperty(get('SELECT * FROM properties WHERE id = ?', [id])));
   }));
 
@@ -917,7 +925,7 @@ function mount(app) {
     res.json({ ...shapeProperty(row), images, inspections, maintenance, health: propertyHealth(row.id) });
   }));
 
-  app.patch('/api/properties/:id', requirePerm('properties.write'), asyncRoute((req, res) => {
+  app.patch('/api/properties/:id', requirePerm('properties.write'), asyncRoute(async (req, res) => {
     const existing = get('SELECT * FROM properties WHERE id = ?', [req.params.id]);
     if (!existing) fail(404, 'Property not found.');
     guardBranch(req.user, existing.branch_id);
@@ -945,18 +953,20 @@ function mount(app) {
       else run('INSERT INTO property_images (property_id, url, caption, sort_order) VALUES (?, ?, ?, 1)', [existing.id, input.secondaryImage, 'Interior']);
     }
     audit(req.user.id, 'property.update', 'property', existing.id, `${existing.code} updated.`);
+    await pushRealtimeChanges();
     res.json(shapeProperty(get('SELECT * FROM properties WHERE id = ?', [existing.id])));
   }));
 
-  app.delete('/api/properties/:id', requirePerm('properties.write'), asyncRoute((req, res) => {
+  app.delete('/api/properties/:id', requirePerm('properties.write'), asyncRoute(async (req, res) => {
     const existing = get('SELECT * FROM properties WHERE id = ?', [req.params.id]);
     if (!existing) fail(404, 'Property not found.');
     run(`UPDATE properties SET status = 'archived', listing_status = 'unpublished', featured = 0, updated_at = ? WHERE id = ?`, [nowIso(), existing.id]);
     audit(req.user.id, 'property.archive', 'property', existing.id, `${existing.code} archived by admin.`);
+    await pushRealtimeChanges();
     res.json({ ok: true });
   }));
 
-  app.post('/api/properties/:id/verification', requirePerm('properties.write'), asyncRoute((req, res) => {
+  app.post('/api/properties/:id/verification', requirePerm('properties.write'), asyncRoute(async (req, res) => {
     const property = get('SELECT * FROM properties WHERE id = ?', [req.params.id]);
     if (!property) fail(404, 'Property not found.');
     guardBranch(req.user, property.branch_id);
@@ -1665,15 +1675,17 @@ function mount(app) {
       } catch { /* failure already recorded in communication_logs */ }
     }
     audit(req.user.id, 'enquiry.reply', 'enquiry', row.id, reply.slice(0, 180));
+    await pushRealtimeChanges();
     res.json({ ok: true, emailSent });
   }));
 
-  app.patch('/api/enquiries/:id/status', requirePerm('enquiries.reply'), asyncRoute((req, res) => {
+  app.patch('/api/enquiries/:id/status', requirePerm('enquiries.reply'), asyncRoute(async (req, res) => {
     const row = get('SELECT * FROM enquiries WHERE id = ?', [req.params.id]);
     if (!row) fail(404, 'Enquiry not found.');
     const status = oneOf(req.body.status, ['open', 'replied', 'closed'], 'status');
     run('UPDATE enquiries SET status = ? WHERE id = ?', [status, row.id]);
     audit(req.user.id, 'enquiry.status', 'enquiry', row.id, `Marked ${status}.`);
+    await pushRealtimeChanges();
     res.json({ ok: true });
   }));
 
@@ -1765,7 +1777,7 @@ function mount(app) {
     });
   }));
 
-  app.patch('/api/settings', requirePerm('settings.manage'), asyncRoute((req, res) => {
+  app.patch('/api/settings', requirePerm('settings.manage'), asyncRoute(async (req, res) => {
     const allowed = [
       'org_name', 'org_address', 'org_phone', 'org_email', 'org_whatsapp',
       'enquiry_auto_reply', 'registration_open', 'owner_portal', 'reporting_currency',
@@ -1796,6 +1808,7 @@ function mount(app) {
       run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, clean]);
     });
     audit(req.user.id, 'settings.update', 'settings', null, 'System & integration configurations updated.');
+    await pushRealtimeChanges();
     res.json({ ok: true, integrations: getIntegrationConfig({ maskSecrets: true }) });
   }));
 

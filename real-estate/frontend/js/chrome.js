@@ -59,28 +59,36 @@ function mailIcon() {
 }
 
 let cachedMetaPromise = null;
+let knownLiveVersion = null;
+let liveSyncStarted = false;
 const META_CACHE_KEY = 'mrl_site_meta_v1';
-export function getSiteMeta() {
-  if (!cachedMetaPromise) {
-    let stale = null;
-    try {
-      const raw = sessionStorage.getItem(META_CACHE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.data && Date.now() - parsed.ts < 60000) {
-          stale = parsed.data;
-        }
-      }
-    } catch { /* ignore storage errors */ }
 
-    const fresh = api('/api/public/meta')
+export function getSiteMeta({ fresh = false } = {}) {
+  if (fresh || !cachedMetaPromise) {
+    let stale = null;
+    if (!fresh) {
+      try {
+        const raw = sessionStorage.getItem(META_CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.data) stale = parsed.data;
+        }
+      } catch { /* ignore storage errors */ }
+    }
+
+    const networkPromise = api('/api/public/meta')
       .then((data) => {
+        if (data?.liveVersion) knownLiveVersion = String(data.liveVersion);
         try { sessionStorage.setItem(META_CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch { /* ignore */ }
+        if (stale && JSON.stringify(stale) !== JSON.stringify(data)) {
+          applyGlobalCms(document.body.dataset.page, data);
+          window.dispatchEvent(new CustomEvent('mrl:live-update', { detail: data }));
+        }
         return data;
       })
       .catch(() => stale);
 
-    cachedMetaPromise = stale ? Promise.resolve(stale) : fresh;
+    cachedMetaPromise = !fresh && stale ? Promise.resolve(stale) : networkPromise;
   }
   return cachedMetaPromise;
 }
@@ -255,6 +263,54 @@ export function mountChrome() {
   applyI18n();
   hydrateGlobalCms(page);
   initScrollReveals();
+  initLiveSync(page);
+}
+
+async function refreshLiveState(page) {
+  cachedMetaPromise = null;
+  const freshMeta = await getSiteMeta({ fresh: true });
+  if (freshMeta) {
+    applyGlobalCms(page, freshMeta);
+    window.dispatchEvent(new CustomEvent('mrl:live-update', { detail: freshMeta }));
+  }
+}
+
+function initLiveSync(page) {
+  if (liveSyncStarted) return;
+  liveSyncStarted = true;
+
+  // 1. Instant cross-tab sync when admin saves changes in another tab
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('mrl-live-sync');
+      ch.onmessage = () => refreshLiveState(page);
+    }
+  } catch { /* ignore */ }
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'mrl_live_sync_ts') refreshLiveState(page);
+  });
+
+  // 2. Real-time version check across different devices/browsers
+  const checkServerVersion = async () => {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const res = await api('/api/public/version');
+      const nextVer = String(res?.version || '0');
+      if (knownLiveVersion === null) {
+        knownLiveVersion = nextVer;
+      } else if (nextVer !== '0' && nextVer !== knownLiveVersion) {
+        knownLiveVersion = nextVer;
+        await refreshLiveState(page);
+      }
+    } catch { /* ignore transient network blips */ }
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkServerVersion();
+  });
+  window.addEventListener('focus', () => checkServerVersion());
+  setInterval(checkServerVersion, 10000);
 }
 
 function initScrollReveals() {
@@ -278,6 +334,12 @@ function initScrollReveals() {
 async function hydrateGlobalCms(page) {
   const meta = await getSiteMeta();
   if (!meta) return;
+  if (meta.liveVersion) knownLiveVersion = String(meta.liveVersion);
+  applyGlobalCms(page, meta);
+}
+
+function applyGlobalCms(page, meta) {
+  if (!meta) return;
   const c = meta.company || {};
   const msg = meta.messaging || {};
   const cms = meta.siteContent || {};
@@ -289,12 +351,14 @@ async function hydrateGlobalCms(page) {
   const waBody = msg.whatsappTemplate ? `?text=${encodeURIComponent(msg.whatsappTemplate)}` : '';
 
   const existingBar = document.getElementById('cms-announcement');
-  if (cms.announcementEnabled && cms.announcementText && !existingBar) {
-    const bar = document.createElement('div');
+  if (cms.announcementEnabled && cms.announcementText) {
+    const bar = existingBar || document.createElement('div');
     bar.id = 'cms-announcement';
     bar.className = 'announcement-bar';
     bar.innerHTML = `<span>${esc(cms.announcementText)}</span> <a href="tel:+${d}">${esc(phone)}</a>`;
-    document.body.prepend(bar);
+    if (!existingBar) document.body.prepend(bar);
+  } else if (existingBar) {
+    existingBar.remove();
   }
 
   const addrEl = document.getElementById('foot-address');
