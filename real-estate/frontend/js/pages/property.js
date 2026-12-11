@@ -1,4 +1,5 @@
 import { api, toast } from '../api.js';
+import { getSiteMeta } from '../chrome.js';
 import { badge, esc, labelize, money, optimizeImageUrl } from '../format.js';
 
 const FEATURES = {
@@ -17,34 +18,36 @@ function digits(phone) {
   return String(phone || '').replace(/[^\d]/g, '');
 }
 
-function initials(name) {
-  return String(name || 'M').split(' ').filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase();
-}
-
 export async function init() {
   const id = new URLSearchParams(location.search).get('id');
   const root = document.querySelector('#detail');
   if (!id) {
-    root.innerHTML = `<div class="empty card"><h3>Choose a property</h3><p class="hint">Select a listing from our properties page to view owner details and make an enquiry.</p><p style="margin-top:16px"><a class="btn btn-primary" href="/properties.html">Browse Properties</a></p></div>`;
+    root.innerHTML = `<div class="empty card"><h3>Choose a property</h3><p class="hint">Select a listing from our properties page to view full location details and submit an enquiry to our housing desk.</p><p style="margin-top:16px"><a class="btn btn-primary" href="/properties.html">Browse Properties</a></p></div>`;
     return;
   }
 
   try {
-    const home = await api(`/api/public/properties/${id}`);
-    const owner = home.owner || {
-      name: 'Manrealestate and Logistics LLC',
-      organisation: 'Managed Furnished Portfolio',
-      role: 'Property Manager',
-      phone: '+1 (484) 406-5788',
-      email: 'manrealestate@manrealestateandlogisticsllc.com',
-      whatsapp: '+14844065788',
-      verified: true
+    const [home, meta] = await Promise.all([
+      api(`/api/public/properties/${id}`),
+      getSiteMeta()
+    ]);
+    const company = meta?.company || {};
+    const operator = {
+      name: company.name || 'Manrealestate and Logistics LLC',
+      role: 'Housing Coordination Desk',
+      phone: company.phone || '+1 (484) 406-5788',
+      email: company.email || 'manrealestate@manrealestateandlogisticsllc.com',
+      whatsapp: company.whatsapp || '+14844065788',
+      address: company.address || '5334 Maywood Dr, Whitestown, Indiana 46075'
     };
-    const ownerDigits = digits(owner.phone);
-    const smsText = encodeURIComponent(`Hi ${owner.name}, I'm interested in ${home.title} (${home.code}) in ${home.city}. Is it available?`);
+    const phoneDigits = digits(operator.phone);
+    const waDigits = digits(operator.whatsapp || operator.phone);
+    const smsText = encodeURIComponent(`Hi Manrealestate and Logistics LLC, I'm interested in ${home.title} (${home.code}) in ${home.city}${home.region ? `, ${home.region}` : ''}. Is it available?`);
+    const mailSubj = encodeURIComponent(`Property Enquiry: ${home.title} (${home.code})`);
+    const mailBody = encodeURIComponent(`Hello Manrealestate and Logistics LLC,\n\nI am interested in ${home.title} (${home.code}) located in ${home.city}${home.region ? `, ${home.region}` : ''}.\n\nPlease share availability and next steps.`);
     const verified = home.accessibilityVerifiedAt
       ? `Verified on site by ${esc(home.accessibilityVerifiedBy)} on ${esc(home.accessibilityVerifiedAt)}.`
-      : 'Accessibility features listed from owner intake.';
+      : 'Accessibility features listed from property intake.';
     const sqft = home.sizeSqm ? `${Math.round(home.sizeSqm * 10.764).toLocaleString()} sq ft` : '—';
 
     root.innerHTML = `
@@ -119,78 +122,41 @@ export async function init() {
           </section>
         </div>
 
-        <!-- Sticky Sidebar: Owner Details + Direct Texting & Property Enquiries -->
+        <!-- Sticky Sidebar: Manrealestate & Logistics Direct Operations Contact + Property Enquiry -->
         <aside class="detail-sidebar">
           <div class="card owner-card">
             <div class="owner-top">
-              <div class="owner-avatar" aria-hidden="true">${esc(initials(owner.name))}</div>
+              <div class="owner-avatar" aria-hidden="true">ML</div>
               <div class="owner-meta">
-                <strong>${esc(owner.name)}</strong>
-                <small>${esc(owner.organisation)}</small>
+                <strong>${esc(operator.name)}</strong>
+                <small>${esc(operator.role)}</small>
                 <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">
-                  <span class="badge b-ok">Verified ${esc(owner.role)}</span>
-                  ${owner.propertiesCount ? `<span class="badge">${owner.propertiesCount} Listing${owner.propertiesCount === 1 ? '' : 's'}</span>` : ''}
+                  <span class="badge b-ok">Direct Coordination</span>
+                  <span class="badge">Nationwide US</span>
                 </div>
               </div>
             </div>
 
             <div class="owner-contact-list">
-              <div><span>Direct Phone</span><a href="tel:${ownerDigits}">${esc(owner.phone)}</a></div>
-              <div><span>Email</span><a href="mailto:${esc(owner.email)}">${esc(owner.email)}</a></div>
-              <div><span>Office / Branch</span><strong>${esc(owner.branchName || 'Whitestown, IN')}</strong></div>
+              <div><span>Direct Phone</span><a href="tel:+${phoneDigits}">${esc(operator.phone)}</a></div>
+              <div><span>Email</span><a href="mailto:${esc(operator.email)}?subject=${mailSubj}&body=${mailBody}">${esc(operator.email)}</a></div>
+              <div><span>Headquarters</span><strong>${esc(operator.address)}</strong></div>
             </div>
 
             <div class="owner-quick-actions">
-              <a class="btn btn-primary btn-sm" href="sms:+${ownerDigits}?body=${smsText}">Text Owner</a>
-              <a class="btn btn-emerald btn-sm" href="https://wa.me/${ownerDigits}?text=${smsText}" target="_blank" rel="noreferrer">WhatsApp</a>
-              <a class="btn btn-line btn-sm" href="tel:+${ownerDigits}">Call</a>
+              <a class="btn btn-primary btn-sm" href="tel:+${phoneDigits}">Call Us</a>
+              <a class="btn btn-emerald btn-sm" href="https://wa.me/${waDigits}?text=${smsText}" target="_blank" rel="noreferrer">WhatsApp</a>
+              <a class="btn btn-line btn-sm" href="mailto:${esc(operator.email)}?subject=${mailSubj}&body=${mailBody}">Email Us</a>
             </div>
           </div>
 
           <div class="card owner-card">
-            <div class="action-tabs" role="tablist">
-              <button type="button" class="on" data-tab="text-owner">Text / Message Owner</button>
-              <button type="button" data-tab="make-enquiry">Make Enquiry</button>
+            <div>
+              <h3 style="margin:0 0 4px;font-size:18px">Enquire About This Property</h3>
+              <p class="hint">Reach <strong>${esc(operator.name)}</strong> directly for availability, insurance ALE billing, corporate placement, or scheduling a viewing.</p>
             </div>
 
-            <!-- Tab 1: Direct Message / Text to Owner -->
-            <form id="text-owner-form" style="display:grid;gap:12px">
-              <p class="hint">Send a direct message to <strong>${esc(owner.name)}</strong> about <strong>${esc(home.title)}</strong>. Our team also logs your message to ensure a fast reply.</p>
-              <label class="field">
-                <span>Your name <b class="req">*</b></span>
-                <input name="name" required placeholder="Full name">
-              </label>
-              <div class="grid-2" style="gap:10px">
-                <label class="field">
-                  <span>Phone (for text reply) <b class="req">*</b></span>
-                  <input name="phone" type="tel" required placeholder="+1 (555) 000-0000">
-                </label>
-                <label class="field">
-                  <span>Email <b class="req">*</b></span>
-                  <input name="email" type="email" required placeholder="you@example.com">
-                </label>
-              </div>
-              <label class="field">
-                <span>Message to owner <b class="req">*</b></span>
-                <textarea name="message" required placeholder="Hi ${esc(owner.name)}, I'd like to ask about availability, move-in dates, or viewing ${esc(home.title)}."></textarea>
-              </label>
-              <div class="check-stack">
-                <label class="check-item">
-                  <input type="checkbox" name="smsOptIn" checked>
-                  <span>Reply to me by text / SMS on my phone number</span>
-                </label>
-                <label class="check-item">
-                  <input type="checkbox" name="callback">
-                  <span>Request a quick phone call from the owner</span>
-                </label>
-              </div>
-              <button class="btn btn-primary btn-block" type="submit">Send Message to Owner</button>
-              <div class="sent-thread" id="owner-thread"></div>
-            </form>
-
-            <!-- Tab 2: Property Enquiry / Housing Placement -->
-            <form id="enquiry-form" style="display:grid;gap:12px" hidden>
-              <p class="hint">Submit an official enquiry to <strong>Manrealestate and Logistics LLC</strong> for placement, insurance ALE billing, or scheduling a viewing.</p>
+            <form id="enquiry-form" style="display:grid;gap:12px">
               <label class="field">
                 <span>Who is enquiring?</span>
                 <select name="clientType">
@@ -210,13 +176,13 @@ export async function init() {
                   <input name="email" type="email" required placeholder="you@example.com">
                 </label>
                 <label class="field">
-                  <span>Phone</span>
-                  <input name="phone" type="tel" placeholder="+1 (555) 000-0000">
+                  <span>Phone <b class="req">*</b></span>
+                  <input name="phone" type="tel" required placeholder="+1 (555) 000-0000">
                 </label>
               </div>
               <label class="field">
                 <span>Enquiry details <b class="req">*</b></span>
-                <textarea name="message" required placeholder="Share your preferred move-in date, length of stay, number of occupants, or any questions."></textarea>
+                <textarea name="message" required placeholder="Share your preferred move-in date, length of stay, number of occupants, or any questions about ${esc(home.title)}."></textarea>
               </label>
               <div class="check-stack">
                 <label class="check-item">
@@ -228,8 +194,8 @@ export async function init() {
                   <span>I also need move-in or viewing transportation</span>
                 </label>
               </div>
-              <button class="btn btn-emerald btn-block" type="submit">Submit Property Enquiry</button>
-              <a class="btn btn-line btn-sm btn-block" href="/apply.html?property=${home.id}&city=${encodeURIComponent(home.city)}&budget=${home.rentAmount}&beds=${home.bedrooms}&type=${home.type}">Open Full Housing Request Form →</a>
+              <button class="btn btn-primary btn-block" type="submit">Submit Property Enquiry</button>
+              <a class="btn btn-line btn-sm btn-block" href="/apply.html?property=${home.id}&city=${encodeURIComponent(home.city)}&state=${encodeURIComponent(home.region || '')}&budget=${home.rentAmount}&beds=${home.bedrooms}&type=${home.type}">Open Full Housing Request Form →</a>
               <div class="sent-thread" id="enquiry-thread"></div>
             </form>
           </div>
@@ -238,57 +204,7 @@ export async function init() {
 
     document.title = `${home.title} · Manrealestate and Logistics LLC`;
 
-    // Tab switching
-    const tabBtns = root.querySelectorAll('[data-tab]');
-    const textForm = root.querySelector('#text-owner-form');
     const enqForm = root.querySelector('#enquiry-form');
-    tabBtns.forEach((btn) => {
-      btn.onclick = () => {
-        const target = btn.dataset.tab;
-        tabBtns.forEach((b) => b.classList.toggle('on', b === btn));
-        textForm.hidden = target !== 'text-owner';
-        enqForm.hidden = target !== 'make-enquiry';
-      };
-    });
-
-    // Submit Message to Owner
-    textForm.onsubmit = async (event) => {
-      event.preventDefault();
-      const btn = textForm.querySelector('[type=submit]');
-      const fd = new FormData(textForm);
-      const body = Object.fromEntries(fd);
-      body.smsOptIn = textForm.elements.smsOptIn.checked;
-      body.callback = textForm.elements.callback.checked;
-      btn.disabled = true;
-      try {
-        const res = await api('/api/public/enquiries', {
-          method: 'POST',
-          body: {
-            ...body,
-            kind: 'owner_message',
-            recipientType: 'owner',
-            propertyId: home.id,
-            subject: `Message to ${owner.name}: ${home.title}`
-          }
-        });
-        toast('Message sent to the property owner.');
-        const thread = root.querySelector('#owner-thread');
-        thread.insertAdjacentHTML('afterbegin', `
-          <div class="sent-bubble">
-            <strong>Sent to ${esc(owner.name)}</strong>
-            <p>"${esc(body.message)}"</p>
-            <p class="hint" style="margin-top:6px">${esc(res.message)}</p>
-          </div>`);
-        textForm.reset();
-        textForm.elements.smsOptIn.checked = true;
-      } catch (error) {
-        toast(error.message);
-      } finally {
-        btn.disabled = false;
-      }
-    };
-
-    // Submit Property Enquiry
     enqForm.onsubmit = async (event) => {
       event.preventDefault();
       const btn = enqForm.querySelector('[type=submit]');
@@ -308,7 +224,7 @@ export async function init() {
             subject: `Property Enquiry (${labelize(body.clientType)}): ${home.title}`
           }
         });
-        toast('Enquiry received by Manrealestate and Logistics LLC.');
+        toast('Enquiry sent to Manrealestate and Logistics LLC.');
         const thread = root.querySelector('#enquiry-thread');
         thread.insertAdjacentHTML('afterbegin', `
           <div class="sent-bubble">

@@ -31,9 +31,19 @@ function createTransportJob(input) {
   notifyRole('super_admin', null, 'Expedited transport request', `${input.name || 'Client'} requested ${String(input.type || 'logistics').replace('_', ' ')}: ${input.pickup || ''} → ${input.dropoff || ''}`, 'transport', `#/transport/${id}`);
   notifyRole('dispatch_officer', null, 'Transport request', `${input.name || 'Someone'} asked for ${String(input.type || 'transport').replace('_', ' ')}.`, 'transport', `#/transport/${id}`);
   const created = get('SELECT * FROM transport_jobs WHERE id = ?', [id]);
+  const summaryText = `Reference: ${created.reference}\nClient: ${input.name || 'Client'} (${input.email || ''}${input.phone ? `, ${input.phone}` : ''})\nRoute: ${input.pickup || ''} → ${input.dropoff || ''}\nWindow: ${input.windowText || 'As requested'} | Urgency: ${input.urgency || 'medium'}\nDetails:\n${input.details || ''}`;
+  // Also mirror a copy into Admin Dashboard → Enquiries, Emails & Messages so every submitted form appears in the unified inbox
+  const adminUser = get("SELECT id FROM users WHERE status = 'active' AND role = 'super_admin' ORDER BY id LIMIT 1");
+  run(
+    `INSERT INTO enquiries (kind, name, email, phone, subject, message, property_id, branch_id, status, assignee_id, needs_transport, recipient_type, created_at)
+     VALUES ('contact', ?, ?, ?, ?, ?, ?, ?, 'open', ?, 1, 'organization', ?)`,
+    [input.name || 'Client', input.email || null, input.phone || null,
+      `Expedited Freight Request (${created.reference})`, summaryText, input.propertyId || null,
+      input.branchId || null, adminUser?.id || null, nowIso()]
+  );
   const alertPromise = dispatchMultiChannelAlert({
     subject: `New Expedited Freight Request (${created.reference})`,
-    textBody: `Client: ${input.name || 'Client'} (${input.email || ''}${input.phone ? `, ${input.phone}` : ''})\nRoute: ${input.pickup || ''} → ${input.dropoff || ''}\nWindow: ${input.windowText || 'As requested'} | Urgency: ${input.urgency || 'medium'}\nDetails: ${input.details || ''}`,
+    textBody: summaryText,
     clientEmail: input.email,
     clientName: input.name,
     clientConfirmBody: `Your expedited transportation request (${created.reference}) for ${input.pickup || 'origin'} → ${input.dropoff || 'destination'} has been received by our dispatch desk.`

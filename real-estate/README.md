@@ -29,5 +29,5 @@ Open http://localhost:4317
 Clients and visitors do not need an account — they browse Properties, text/enquire with property owners, or submit housing and logistics requests directly on the website. There is no public Admin button on the website; access the **System Admin Dashboard** via the dedicated private URL:
 
 - **Admin Login URL:** `http://localhost:4317/admin-access` (or `http://localhost:4317/admin`)
-- **Email:** `admin@manrealestate.com`
-- **Password:** `Admin2026!`
+- **Email:** `manrealestate@manrealestateandlogisticsllc.com`
+- **Password:** `manrealestate@manrealestateandlogisticsllc.com` (change anytime inside Admin Dashboard → My Account)

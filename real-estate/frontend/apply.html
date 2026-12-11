@@ -103,7 +103,20 @@
               <label class="field"><span>Total occupants <b class="req">*</b></span><input name="householdSize" type="number" min="1" max="20" value="2" required></label>
               <label class="field"><span>Adults</span><input name="adults" type="number" min="0" max="20" value="2"></label>
               <label class="field"><span>Children</span><input name="children" type="number" min="0" max="20" value="0"></label>
-              <label class="field"><span>Current location / city</span><input name="currentHousing" placeholder="Where you or the family are staying now"></label>
+            </div>
+            <div class="field location-field-wrap">
+              <div class="location-label-row">
+                <label for="current-location-input">Current location</label>
+                <button type="button" class="btn btn-quiet btn-sm location-detect-btn" id="detect-location-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
+                  <span>Detect My Exact Location</span>
+                </button>
+              </div>
+              <div class="place-combo">
+                <input id="current-location-input" name="currentHousing" autocomplete="off" placeholder="Auto-detecting your location, or type city / street address">
+                <div class="place-menu" id="current-location-menu" hidden></div>
+              </div>
+              <span class="hint" id="location-status">Works on phones, tablets &amp; computers — tap Detect for exact GPS or type manually.</span>
             </div>
           </div>
 
@@ -111,7 +124,23 @@
           <div data-step="2" class="form-section" hidden>
             <h3>3. Property requirements &amp; preferences</h3>
             <div class="grid-2">
-              <label class="field"><span>Preferred city &amp; state <b class="req">*</b></span><input name="preferredCity" required placeholder="e.g. Whitestown, IN"></label>
+              <div class="field">
+                <label for="preferred-state-input">Preferred US state</label>
+                <div class="place-combo">
+                  <input id="preferred-state-input" name="preferredState" autocomplete="off" placeholder="Choose or type any US state (e.g. Indiana)">
+                  <div class="place-menu" id="preferred-state-menu" hidden></div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="preferred-city-input">Preferred city / area <b class="req">*</b></label>
+                <div class="place-combo">
+                  <input id="preferred-city-input" name="preferredCity" required autocomplete="off" placeholder="Choose a suggested city or type any place">
+                  <div class="place-menu" id="preferred-city-menu" hidden></div>
+                </div>
+              </div>
+            </div>
+            <div class="place-quick-chips" id="place-quick-chips"></div>
+            <div class="grid-2">
               <label class="field"><span>Property type</span>
                 <select name="preferredType">
                   <option value="house">Single-Family House</option>

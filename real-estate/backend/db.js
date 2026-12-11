@@ -1152,22 +1152,27 @@ function migrate() {
     );
   });
   const bcrypt = require('bcryptjs');
-  const targetAdminEmail = 'samfine@gmail.com';
-  const targetAdminHash = bcrypt.hashSync('samfine@gmail.com', 8);
-  const existingSam = get('SELECT id FROM users WHERE email = ?', [targetAdminEmail]);
-  const legacyAdmin = get("SELECT id FROM users WHERE email = 'admin@manrealestate.com'");
-  if (!existingSam && legacyAdmin) {
+  const targetAdminEmail = officialEmail;
+  const targetAdminHash = bcrypt.hashSync(process.env.ADMIN_INITIAL_PASSWORD || officialEmail, 8);
+  const existingOfficial = get('SELECT id FROM users WHERE email = ?', [targetAdminEmail]);
+  const legacyAdmin = get("SELECT id FROM users WHERE email IN ('samfine@gmail.com', 'admin@manrealestate.com') ORDER BY id LIMIT 1");
+  if (!existingOfficial && legacyAdmin) {
     run(
-      `UPDATE users SET email = ?, password_hash = ?, status = 'active', role = 'super_admin' WHERE id = ?`,
+      `UPDATE users SET email = ?, password_hash = ?, full_name = 'Man Real Estate Admin', phone = '+1 (484) 406-5788', status = 'active', role = 'super_admin' WHERE id = ?`,
       [targetAdminEmail, targetAdminHash, legacyAdmin.id]
     );
-  } else if (!existingSam) {
+  } else if (!existingOfficial) {
     run(
       `INSERT INTO users (email, password_hash, full_name, phone, role, branch_id, country_id, status, created_at)
-       VALUES (?, ?, 'System Administrator', '+1 (484) 406-5788', 'super_admin', ?, ?, 'active', ?)`,
+       VALUES (?, ?, 'Man Real Estate Admin', '+1 (484) 406-5788', 'super_admin', ?, ?, 'active', ?)`,
       [targetAdminEmail, targetAdminHash, branch.id, us.id, '2026-12-09T08:00:00.000Z']
     );
   }
+  // Ensure legacy demo admin logins cannot sign in as super_admin once replaced by official email
+  run(
+    `UPDATE users SET status = 'disabled' WHERE role = 'super_admin' AND email != ?`,
+    [targetAdminEmail]
+  );
   // Sync env-provided Supabase & official GoDaddy Business Email settings into SQLite settings when present
   const envDefaults = [
     ['supabase_url', process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || ''],

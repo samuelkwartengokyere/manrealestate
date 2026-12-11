@@ -51,7 +51,7 @@ const dict = {
     'cta.sub': 'Contact Manrealestate and Logistics LLC today. Our Whitestown, Indiana team coordinates nationwide housing and expedited logistics.',
     'cta.call': 'Call or Text Directly',
     'catalog.kicker': 'Property Portfolio', 'catalog.title': 'Move-in-Ready Furnished Properties',
-    'catalog.sub': 'Browse verified affordable and luxury properties. Click any property to view full details, see the owner, text the owner directly, or submit an enquiry.',
+    'catalog.sub': 'Browse verified affordable and luxury properties. Click any property to view full location and home details, or contact our housing team directly.',
     'apply.kicker': 'Furnished Housing Request', 'apply.title': 'Tell us the housing you need.',
     'apply.sub': 'No account needed. Displaced families, insurance companies, businesses, and individuals can submit requirements directly.',
     'transport.kicker': 'Expedited Business Transportation', 'transport.title': 'Request rapid freight or delivery dispatch.',

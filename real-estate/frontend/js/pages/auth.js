@@ -58,8 +58,8 @@ export function init() {
   const demoBtn = document.querySelector('#demo-admin');
   if (demoBtn) {
     demoBtn.onclick = () => {
-      login.email.value = 'samfine@gmail.com';
-      login.password.value = 'samfine@gmail.com';
+      login.email.value = 'manrealestate@manrealestateandlogisticsllc.com';
+      login.password.value = 'manrealestate@manrealestateandlogisticsllc.com';
       login.requestSubmit();
     };
   }

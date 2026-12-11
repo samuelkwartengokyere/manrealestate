@@ -134,8 +134,8 @@ export function homeCard(property) {
         ${property.sizeSqm ? `<span>${Math.round(property.sizeSqm * 10.764).toLocaleString()} sq ft</span>` : ''}
       </div>
       <div class="card-foot">
-        <span>Owner: ${esc(ownerLabel)}</span>
-        <span class="view-link">View &amp; Contact →</span>
+        <span>Manrealestate &amp; Logistics</span>
+        <span class="view-link">View Details &amp; Enquire →</span>
       </div>
     </div>
   </a>`;

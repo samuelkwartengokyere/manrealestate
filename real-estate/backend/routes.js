@@ -399,6 +399,156 @@ function propertyWritable(body, existing) {
 
 function mount(app) {
   app.get('/api/health', (req, res) => res.json({ ok: true, name: 'Manrealestate and Logistics LLC' }));
+
+  const US_STATE_BY_CODE = {
+    AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado',
+    CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia',
+    HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas',
+    KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts',
+    MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana',
+    NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico',
+    NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma',
+    OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota',
+    TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington',
+    WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming'
+  };
+
+  app.get('/api/public/geo/ip', asyncRoute(async (req, res) => {
+    const vCity = req.headers['x-vercel-ip-city'] ? decodeURIComponent(String(req.headers['x-vercel-ip-city'])) : '';
+    const vRegion = req.headers['x-vercel-ip-country-region'] ? String(req.headers['x-vercel-ip-country-region']).toUpperCase() : '';
+    const vCountry = req.headers['x-vercel-ip-country'] ? String(req.headers['x-vercel-ip-country']).toUpperCase() : '';
+    const vLat = req.headers['x-vercel-ip-latitude'] ? Number(req.headers['x-vercel-ip-latitude']) : null;
+    const vLng = req.headers['x-vercel-ip-longitude'] ? Number(req.headers['x-vercel-ip-longitude']) : null;
+    if (vCity || vRegion) {
+      const state = US_STATE_BY_CODE[vRegion] || vRegion;
+      const parts = [vCity, state, vCountry && vCountry !== 'US' ? vCountry : ''].filter(Boolean);
+      return res.json({
+        ok: true,
+        source: 'network',
+        city: vCity,
+        state,
+        stateCode: vRegion,
+        country: vCountry || 'US',
+        lat: Number.isFinite(vLat) ? vLat : null,
+        lng: Number.isFinite(vLng) ? vLng : null,
+        label: parts.join(', ')
+      });
+    }
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3500);
+      const r = await fetch('https://ipwho.is/', { signal: ctrl.signal });
+      clearTimeout(timer);
+      const d = await r.json().catch(() => null);
+      if (d && d.success) {
+        const state = d.region || US_STATE_BY_CODE[d.region_code] || '';
+        const parts = [d.city, state, d.country_code && d.country_code !== 'US' ? d.country : ''].filter(Boolean);
+        return res.json({
+          ok: true,
+          source: 'ip',
+          city: d.city || '',
+          state,
+          stateCode: d.region_code || '',
+          country: d.country_code || '',
+          lat: typeof d.latitude === 'number' ? d.latitude : null,
+          lng: typeof d.longitude === 'number' ? d.longitude : null,
+          label: parts.join(', ')
+        });
+      }
+    } catch { /* ignore fallback errors */ }
+    res.json({ ok: false, label: '', city: '', state: '' });
+  }));
+
+  app.get('/api/public/geo/reverse', asyncRoute(async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon ?? req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      fail(400, 'Valid latitude and longitude are required.');
+    }
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`,
+        {
+          signal: ctrl.signal,
+          headers: {
+            'User-Agent': 'ManrealestateAndLogistics/1.0 (manrealestate@manrealestateandlogisticsllc.com)',
+            'Accept-Language': 'en-US,en;q=0.9'
+          }
+        }
+      );
+      clearTimeout(timer);
+      const d = await r.json().catch(() => null);
+      const a = d?.address || {};
+      const street = [a.house_number, a.road].filter(Boolean).join(' ');
+      const city = a.city || a.town || a.village || a.suburb || a.hamlet || a.municipality || a.county || '';
+      const state = a.state || '';
+      const postcode = a.postcode || '';
+      const countryCode = String(a.country_code || '').toUpperCase();
+      const country = a.country || '';
+      const compactParts = [street, city, state ? `${state}${postcode ? ` ${postcode}` : ''}` : postcode, countryCode && countryCode !== 'US' ? country : ''].filter(Boolean);
+      const label = compactParts.join(', ') || d?.display_name || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      return res.json({
+        ok: true,
+        source: 'gps',
+        street,
+        city,
+        state,
+        postcode,
+        country: countryCode || country,
+        lat,
+        lng: lon,
+        label
+      });
+    } catch {
+      res.json({ ok: true, source: 'gps', city: '', state: '', lat, lng: lon, label: `${lat.toFixed(5)}, ${lon.toFixed(5)}` });
+    }
+  }));
+
+  app.get('/api/public/geo/suggest', asyncRoute(async (req, res) => {
+    const q = text(req.query.q, 100);
+    if (!q || q.length < 2) return res.json({ suggestions: [] });
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon ?? req.query.lng);
+    const viewbox = Number.isFinite(lat) && Number.isFinite(lon)
+      ? `&viewbox=${(lon - 1.5).toFixed(3)},${(lat + 1.5).toFixed(3)},${(lon + 1.5).toFixed(3)},${(lat - 1.5).toFixed(3)}`
+      : '';
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=us&limit=6&q=${encodeURIComponent(q)}${viewbox}`,
+        {
+          signal: ctrl.signal,
+          headers: {
+            'User-Agent': 'ManrealestateAndLogistics/1.0 (manrealestate@manrealestateandlogisticsllc.com)',
+            'Accept-Language': 'en-US,en;q=0.9'
+          }
+        }
+      );
+      clearTimeout(timer);
+      const items = await r.json().catch(() => []);
+      const seen = new Set();
+      const suggestions = (Array.isArray(items) ? items : []).map((item) => {
+        const a = item.address || {};
+        const city = a.city || a.town || a.village || a.suburb || a.hamlet || a.county || item.name || '';
+        const state = a.state || '';
+        const postcode = a.postcode || '';
+        const street = [a.house_number, a.road].filter(Boolean).join(' ');
+        const label = [street, city, state, postcode].filter(Boolean).join(', ') || item.display_name;
+        return { label, city, state, postcode };
+      }).filter((s) => {
+        const key = s.label.toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      return res.json({ suggestions });
+    } catch {
+      res.json({ suggestions: [] });
+    }
+  }));
   app.get('/api/public/version', (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({ version: getLocalLiveVersion() });
@@ -635,23 +785,17 @@ function mount(app) {
     const images = all('SELECT url, caption FROM property_images WHERE property_id = ? ORDER BY sort_order', [row.id]).map(camel);
     const transit = all('SELECT mode, name, distance_m, note FROM property_transit WHERE property_id = ? ORDER BY distance_m', [row.id]).map(camel);
     const fallbackPhone = setting('org_phone', '+1 (484) 406-5788');
-    const fallbackEmail = setting('org_email', 'manrealestate@manrealestateandlogisticsllc.com');
-    const ownerPhone = row.owner_phone || row.branch_phone || fallbackPhone;
-    const ownerEmail = row.owner_email || row.branch_email || fallbackEmail;
-    const ownerPropsCount = row.owner_id
-      ? get(`SELECT COUNT(*) AS count FROM properties WHERE owner_id = ? AND listing_status = 'published'`, [row.owner_id]).count
-      : get(`SELECT COUNT(*) AS count FROM properties WHERE listing_status = 'published'`).count;
-    const owner = {
-      id: row.owner_id || null,
-      name: row.owner_name || row.partner_name || 'Manrealestate and Logistics LLC',
-      organisation: row.owner_org || (row.owner_name ? 'Verified Property Owner' : 'Manrealestate and Logistics LLC'),
-      role: row.owner_name ? 'Property Owner' : 'Managed Portfolio',
-      phone: ownerPhone,
-      email: ownerEmail,
-      whatsapp: String(ownerPhone).replace(/[^\d+]/g, ''),
+    const fallbackEmail = setting('org_email', OFFICIAL_EMAIL);
+    const companyWhatsapp = setting('org_whatsapp', '+14844065788');
+    const operatorContact = {
+      name: setting('org_name', 'Manrealestate and Logistics LLC'),
+      organisation: 'Housing Coordination Desk',
+      role: 'Direct Coordination',
+      phone: fallbackPhone,
+      email: fallbackEmail,
+      whatsapp: String(companyWhatsapp || fallbackPhone).replace(/[^\d+]/g, ''),
       verified: true,
-      propertiesCount: ownerPropsCount,
-      branchName: row.branch_name,
+      branchName: row.branch_name || 'Whitestown, IN',
       branchAddress: row.branch_address || setting('org_address', '5334 Maywood Dr, Whitestown, Indiana 46075'),
       companyPhone: fallbackPhone
     };
@@ -659,7 +803,8 @@ function mount(app) {
     delete shaped.ownerPhone;
     delete shaped.ownerEmail;
     delete shaped.ownerOrg;
-    res.json({ ...shaped, images, transit, owner, health: undefined });
+    delete shaped.ownerName;
+    res.json({ ...shaped, images, transit, operator: operatorContact, owner: operatorContact, health: undefined });
   }));
 
   app.post('/api/public/enquiries', asyncRoute(async (req, res) => {
@@ -727,9 +872,31 @@ function mount(app) {
     input.userId = null;
     const appRow = insertApplication(input, null);
     const confirmMsg = `Your furnished housing request (${appRow.reference}) has been received. Our team at Manrealestate and Logistics LLC will review your needs and reach out promptly. For urgent placement call +1 (484) 406-5788.`;
+    const summaryText = [
+      `Reference: ${appRow.reference}`,
+      `Client: ${input.fullName} (${input.email}${input.phone ? `, ${input.phone}` : ''})`,
+      `Category: ${input.category} | Housing Tier: ${input.housingTier || 'any'} | Urgency: ${input.urgency}`,
+      `Occupants: ${input.householdSize} (Adults: ${input.adults ?? '—'}, Children: ${input.children ?? '—'})`,
+      `Current Location: ${input.currentHousing || 'Not specified'}`,
+      `Preferred Location: ${input.preferredCity}`,
+      `Property Type: ${input.preferredType || 'any'} | Bedrooms: ${input.bedrooms} | Monthly Budget: $${input.budget} ${appRow.currency || 'USD'}`,
+      input.accessibility ? `Accessibility / Notes: ${input.accessibility}` : '',
+      `Move-in Details:\n${input.narrative || ''}`
+    ].filter(Boolean).join('\n');
+
+    // Also place a copy directly into Admin Dashboard → Enquiries, Emails & Messages so every form submission appears there too
+    const adminUser = get("SELECT id FROM users WHERE status = 'active' AND role = 'super_admin' ORDER BY id LIMIT 1");
+    run(
+      `INSERT INTO enquiries (kind, name, email, phone, subject, message, property_id, branch_id, status, assignee_id, needs_transport, auto_reply, client_type, recipient_type, created_at)
+       VALUES ('housing_enquiry', ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, 'organization', ?)`,
+      [input.fullName, input.email, input.phone || null, `Housing Request (${appRow.reference}) — ${input.preferredCity}`,
+        summaryText, input.propertyId || null, input.branchId, adminUser?.id || null,
+        input.needsTransport ? 1 : 0, confirmMsg, input.category, nowIso()]
+    );
+
     await dispatchMultiChannelAlert({
       subject: `New Housing Request (${appRow.reference}) — ${input.fullName}`,
-      textBody: `Client: ${input.fullName} (${input.email}${input.phone ? `, ${input.phone}` : ''})\nCategory: ${input.category} | Urgency: ${input.urgency}\nPreferred City: ${input.preferredCity} | Beds: ${input.bedroomsNeeded} | Budget: ${input.budget} ${input.currency}\nNotes: ${input.narrative || ''}`,
+      textBody: summaryText,
       clientEmail: input.email,
       clientName: input.fullName,
       clientConfirmBody: confirmMsg
@@ -741,7 +908,7 @@ function mount(app) {
     });
   }));
 
-  app.post('/api/auth/login', asyncRoute((req, res) => {
+  app.post('/api/auth/login', asyncRoute(async (req, res) => {
     const email = emailOf(req.body.email || '');
     if (limited(`login:${req.ip}:${email}`)) fail(429, 'Too many sign-in attempts. Wait a few minutes.');
     const user = get('SELECT * FROM users WHERE email = ?', [email]);
@@ -752,7 +919,43 @@ function mount(app) {
       fail(403, 'Only System Administrators sign in to the dashboard. Clients can submit housing or logistics requests directly on the website.');
     }
     setSession(res, user.id);
-    audit(user.id, 'auth.login', 'user', user.id, 'System Administrator signed in.');
+    const loginTime = nowIso();
+    const loginIp = String(req.headers['x-forwarded-for'] || req.ip || 'Unknown').split(',')[0].trim();
+    const loginCity = req.headers['x-vercel-ip-city'] ? decodeURIComponent(String(req.headers['x-vercel-ip-city'])) : '';
+    const loginRegion = req.headers['x-vercel-ip-country-region'] ? String(req.headers['x-vercel-ip-country-region']) : '';
+    const loginCountry = req.headers['x-vercel-ip-country'] ? String(req.headers['x-vercel-ip-country']) : '';
+    const loginPlace = [loginCity, loginRegion, loginCountry].filter(Boolean).join(', ') || 'Direct / Local';
+    const loginAgent = String(req.headers['user-agent'] || 'Unknown device').slice(0, 220);
+
+    audit(user.id, 'auth.login', 'user', user.id, `System Administrator signed in from ${loginIp} (${loginPlace}).`);
+    notify(user.id, 'Admin Dashboard Sign-In', `Signed in as ${user.email} from ${loginIp} (${loginPlace}).`, 'system', '#/overview');
+
+    // Always notify official email on every admin login
+    const emailCfg = getIntegrationConfig({ maskSecrets: false }).email;
+    const alertTo = emailCfg.adminTo || OFFICIAL_EMAIL;
+    const loginSubject = `Admin Login Alert · Manrealestate and Logistics LLC`;
+    const loginBody = [
+      'A System Administrator just signed in to the Manrealestate and Logistics LLC Admin Dashboard.',
+      '',
+      `Account: ${user.email}`,
+      `Name: ${user.full_name}`,
+      `Time (UTC): ${loginTime}`,
+      `IP Address: ${loginIp}`,
+      `Location: ${loginPlace}`,
+      `Device / Browser: ${loginAgent}`,
+      '',
+      'If this was not you, sign in immediately and change your admin password.'
+    ].join('\n');
+
+    if (emailCfg.enabled && alertTo) {
+      await Promise.race([
+        sendEmail({ to: alertTo, subject: loginSubject, textBody: loginBody, replyTo: OFFICIAL_EMAIL }).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 6500))
+      ]);
+    } else {
+      logComm('email', 'outbound', alertTo, loginSubject, loginBody, emailCfg.provider || 'smtp', 'queued_in_dashboard', 'Set SMTP_PASS in Vercel/Admin Settings to deliver live login alert emails.');
+    }
+
     res.json({ user: userBundle(user) });
   }));
 
@@ -791,11 +994,12 @@ function mount(app) {
     res.json({ message: 'If that email has an account, your branch office can set a temporary password.' });
   }));
 
-  app.post('/api/auth/password', requireAuth, asyncRoute((req, res) => {
+  app.post('/api/auth/password', requireAuth, asyncRoute(async (req, res) => {
     if (!bcrypt.compareSync(String(req.body.current || ''), req.user.password_hash)) fail(400, 'Current password is incorrect.');
     const next = passwordOk(req.body.next);
     run('UPDATE users SET password_hash = ? WHERE id = ?', [bcrypt.hashSync(next, 8), req.user.id]);
     audit(req.user.id, 'auth.password', 'user', req.user.id, 'Password changed.');
+    await pushRealtimeChanges();
     res.json({ ok: true });
   }));
 

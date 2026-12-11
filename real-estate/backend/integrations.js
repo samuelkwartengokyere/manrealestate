@@ -516,6 +516,23 @@ async function syncToSupabase() {
   // 3. Settings (upsert on key)
   results.settings = await pushTable('settings', all('SELECT key, value FROM settings'), { onConflict: 'key' });
 
+  // 3b. Active Admin User (upsert on email)
+  if (supabaseBranchId && usCountryId) {
+    const adminUsers = all("SELECT email, password_hash, full_name, phone, avatar_url, role, status, created_at FROM users WHERE role = 'super_admin' AND status = 'active'").map((u) => ({
+      email: u.email,
+      password_hash: u.password_hash,
+      full_name: u.full_name,
+      phone: u.phone,
+      avatar_url: u.avatar_url || null,
+      role: u.role,
+      branch_id: supabaseBranchId,
+      country_id: usCountryId,
+      status: u.status,
+      created_at: u.created_at
+    }));
+    results.users = await pushTable('users', adminUsers, { onConflict: 'email' });
+  }
+
   // 4. US Properties (upsert on code with Supabase branch_id)
   if (supabaseBranchId) {
     const propRows = all("SELECT p.* FROM properties p JOIN branches b ON b.id = p.branch_id JOIN countries c ON c.id = b.country_id WHERE c.code = 'US'").map((p) => ({
@@ -695,11 +712,12 @@ async function pullTablesFromSupabase(base, key, includeOps = false) {
     queries.push(
       fetchJson('enquiries?select=*&order=id.desc&limit=100'),
       fetchJson('applications?select=*&order=id.desc&limit=100'),
-      fetchJson('transport_jobs?select=*&order=id.desc&limit=100')
+      fetchJson('transport_jobs?select=*&order=id.desc&limit=100'),
+      fetchJson("users?role=eq.super_admin&status=eq.active&select=email,password_hash,full_name,phone,avatar_url,role,status")
     );
   }
 
-  const [settingsRows, propRows, enqRows, appRows, jobRows] = await Promise.all(queries);
+  const [settingsRows, propRows, enqRows, appRows, jobRows, adminRows] = await Promise.all(queries);
 
   if (Array.isArray(settingsRows) && settingsRows.length) {
     for (const row of settingsRows) {
@@ -832,6 +850,17 @@ async function pullTablesFromSupabase(base, key, includeOps = false) {
             j.driver_name || null, j.vehicle || null, j.quoted_amount ?? null, j.currency || 'USD',
             j.charge_to || 'customer', j.proof || null, j.scheduled_for || null, j.created_at || nowIso(), j.updated_at || nowIso()]
         );
+      }
+    }
+  }
+
+  if (Array.isArray(adminRows) && adminRows.length) {
+    for (const u of adminRows) {
+      if (!u || !u.email || !u.password_hash) continue;
+      const existing = get('SELECT id FROM users WHERE email = ?', [u.email]);
+      if (existing) {
+        run('UPDATE users SET password_hash = ?, full_name = ?, phone = ?, avatar_url = ?, status = ? WHERE id = ?',
+          [u.password_hash, u.full_name || 'Man Real Estate Admin', u.phone || null, u.avatar_url || null, u.status || 'active', existing.id]);
       }
     }
   }

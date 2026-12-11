@@ -329,17 +329,50 @@ div.checks label:has(input:checked) { border-color: var(--brand); background: va
 }
 
 .modal-back, .drawer-back {
-  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(3px);
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(4px);
   z-index: 70; display: flex; align-items: flex-end; justify-content: flex-end;
+  opacity: 0;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+.modal-back.is-open, .drawer-back.is-open { opacity: 1; }
+.modal-back.is-closing, .drawer-back.is-closing { opacity: 0; pointer-events: none; }
 .modal-back { align-items: center; justify-content: center; padding: 18px; }
 .drawer, .modal {
   background: var(--bg-elev); color: var(--ink); width: min(540px, 100%);
   max-height: min(92vh, 920px); overflow: auto; padding: 24px;
   box-shadow: var(--shadow-lg);
 }
-.drawer { height: 100%; border-radius: 20px 0 0 20px; animation: slide .24s ease; display: flex; flex-direction: column; gap: 14px; }
-.modal { border-radius: 20px; width: min(460px, 100%); animation: rise .24s ease; display: grid; gap: 14px; }
+.drawer {
+  height: 100%; max-height: 100vh; border-radius: 20px 0 0 20px;
+  display: flex; flex-direction: column; gap: 14px;
+  transform: translateX(100%);
+  opacity: 0.94;
+  will-change: transform, opacity;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease;
+}
+.drawer-back.is-open .drawer {
+  transform: translateX(0);
+  opacity: 1;
+}
+.drawer-back.is-closing .drawer {
+  transform: translateX(100%);
+  opacity: 0.85;
+  transition: transform 260ms cubic-bezier(0.4, 0, 1, 1), opacity 220ms ease;
+}
+.modal {
+  border-radius: 20px; width: min(460px, 100%); display: grid; gap: 14px;
+  transform: translateY(14px) scale(0.97);
+  opacity: 0;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+.modal-back.is-open .modal {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+.modal-back.is-closing .modal {
+  transform: translateY(10px) scale(0.97);
+  opacity: 0;
+}
 
 .row-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .table-wrap { overflow: auto; }
