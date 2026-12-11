@@ -90,6 +90,8 @@ export function badge(status) {
   return `<span class="badge ${cls}"><i></i>${esc(text)}</span>`;
 }
 
+export const FALLBACK_PROPERTY_IMAGE = 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&fm=webp&w=760&q=75';
+
 export function optimizeImageUrl(url, width = 800, quality = 75) {
   const raw = String(url || '').trim();
   if (!raw || !raw.includes('images.unsplash.com/')) return raw;
@@ -108,13 +110,12 @@ export function optimizeImageUrl(url, width = 800, quality = 75) {
 
 export function homeCard(property) {
   const low = document.documentElement.getAttribute('data-data') === 'low';
-  const imgUrl = !low && property.coverImage ? optimizeImageUrl(property.coverImage, 760, 75) : '';
+  const imgUrl = !low ? (optimizeImageUrl(property.coverImage, 760, 75) || FALLBACK_PROPERTY_IMAGE) : '';
   const isFurnished = (property.amenities || []).some((a) => String(a).toLowerCase().includes('furnished'));
-  const ownerLabel = property.ownerName || 'Manrealestate & Logistics';
   const regionPart = property.region ? `, ${property.region}` : '';
   return `<a class="card home-card" href="/property.html?id=${property.id}">
     <div class="photo">
-      ${imgUrl ? `<img src="${esc(imgUrl)}" alt="${esc(property.title)}" loading="lazy" decoding="async" width="760" height="475">` : ''}
+      ${imgUrl ? `<img src="${esc(imgUrl)}" alt="${esc(property.title)}" loading="lazy" decoding="async" width="760" height="475" onerror="this.onerror=null;this.src='${FALLBACK_PROPERTY_IMAGE}'">` : ''}
       <div class="float-badges">
         ${badge(property.status)}
         ${isFurnished ? '<span class="badge b-info">Furnished</span>' : ''}

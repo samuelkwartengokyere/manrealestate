@@ -575,11 +575,11 @@ function seed() {
     tema: 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=1600&q=80',
     osu: 'https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1600&q=80',
     eastlegon: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1600&q=80',
-    dansoman: 'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdbc?auto=format&fit=crop&w=1600&q=80',
+    dansoman: 'https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=78&fm=webp',
     bantama: 'https://images.unsplash.com/photo-1605276374104-dee2a0ed3cd6?auto=format&fit=crop&w=1600&q=80',
     ahodwo: 'https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1600&q=80',
     kilimani: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1600&q=80',
-    embakasi: 'https://images.unsplash.com/photo-1600566753086-00f18fb6b717?auto=format&fit=crop&w=1600&q=80',
+    embakasi: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=78&fm=webp',
     westlands: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1600&q=80',
     hackney: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=80',
     lewisham: 'https://images.unsplash.com/photo-1600585153490-76fb20a32601?auto=format&fit=crop&w=1600&q=80',
@@ -1296,8 +1296,8 @@ function migrate() {
       '715 N High St', 'Columbus', 'Ohio', 2, 2, 114, 2450, 'USD', 1000, 'monthly', 'rental', 'available', 'published', 'verified',
       '["step_free","wide_doorways"]', 'System Administrator', '2026-12-07',
       '["fully furnished","concierge access","fiber internet","gym access","secured garage"]',
-      'https://images.unsplash.com/photo-1600566753086-00f18fb6b717?auto=format&fit=crop&w=1600&q=80',
-      'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=78&fm=webp',
+      'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=78&fm=webp',
       39.977, -83.003, 1],
     ['MRL-IL-106', usOwnerIds['david.carter@manrealestate.com'], 'Chicago West Loop Turnkey Studio', 'studio', 'commercial',
       'Affordable, smartly furnished move-in-ready studio apartment in West Loop. Ideal for solo business travelers, displaced individuals, or short-to-mid-term transitions with zero setup hassle.',
@@ -1338,8 +1338,8 @@ function migrate() {
       '3120 McKinney Ave', 'Dallas', 'Texas', 4, 3, 232, 3650, 'USD', 1500, 'monthly', 'rental', 'available', 'published', 'verified',
       '["ground_floor","step_free","child_safety","outdoor_space"]', 'System Administrator', '2026-12-09',
       '["fully furnished","luxury finishes","utilities included","high-speed wifi","2-car garage","insurance billing ready"]',
-      'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdbc?auto=format&fit=crop&w=1600&q=80',
-      'https://images.unsplash.com/photo-1600210492493-0946911123ea?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=78&fm=webp',
+      'https://images.unsplash.com/photo-1600210492493-0946911123ea?auto=format&fit=crop&w=1200&q=78&fm=webp',
       32.802, -96.801, 1],
     ['MRL-GA-108', usOwnerIds['marcus.bennett@manrealestate.com'], 'Atlanta Buckhead Move-in-Ready Residence', 'apartment', 'subsidised',
       'Affordable, bright 3-bedroom furnished apartment in Buckhead with step-free elevator access, stocked kitchen, and flexible monthly stays for families and insurance placements.',
@@ -1365,6 +1365,16 @@ function migrate() {
     run('INSERT INTO property_images (property_id, url, caption, sort_order) VALUES (?, ?, ?, 1)', [pidNew, p[25], 'Furnished interior']);
     run('INSERT INTO property_transit (property_id, mode, name, distance_m, note) VALUES (?, ?, ?, ?, ?)',
       [pidNew, 'highway', `${p[7]} Main Corridor`, 420, 'Direct highway & metro access nearby.']);
+  });
+
+  // Repair any existing rows still pointing to deprecated/404 Unsplash image URLs
+  const brokenUrlReplacements = [
+    ['photo-1600566753086-00f18fb6b717', 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=78&fm=webp'],
+    ['photo-1600047509807-ba8f99d2cdbc', 'https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=78&fm=webp']
+  ];
+  brokenUrlReplacements.forEach(([brokenId, workingUrl]) => {
+    run('UPDATE properties SET cover_image = ? WHERE cover_image LIKE ?', [workingUrl, `%${brokenId}%`]);
+    run('UPDATE property_images SET url = ? WHERE url LIKE ?', [workingUrl, `%${brokenId}%`]);
   });
 
   if (!get('SELECT id FROM property_transit LIMIT 1')) {

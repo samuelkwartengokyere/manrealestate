@@ -1,6 +1,6 @@
 import { api, toast } from '../api.js';
 import { getSiteMeta } from '../chrome.js';
-import { badge, esc, labelize, money, optimizeImageUrl } from '../format.js';
+import { badge, esc, FALLBACK_PROPERTY_IMAGE, labelize, money, optimizeImageUrl } from '../format.js';
 
 const FEATURES = {
   wheelchair_entrance: 'Wheelchair entrance',
@@ -60,8 +60,8 @@ export async function init() {
       </nav>
 
       <div class="gallery">
-        <div class="photo" style="background-image:url('${esc(optimizeImageUrl(home.coverImage, 1100, 78))}')"></div>
-        <div class="photo" style="background-image:url('${esc(optimizeImageUrl(home.images?.[1]?.url || home.coverImage, 900, 75))}')"></div>
+        <div class="photo"><img src="${esc(optimizeImageUrl(home.coverImage, 1100, 78) || FALLBACK_PROPERTY_IMAGE)}" alt="${esc(home.title)}" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_PROPERTY_IMAGE}'"></div>
+        <div class="photo"><img src="${esc(optimizeImageUrl(home.images?.[1]?.url || home.coverImage, 900, 75) || FALLBACK_PROPERTY_IMAGE)}" alt="${esc(home.title)} interior" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_PROPERTY_IMAGE}'"></div>
       </div>
 
       <div class="detail-grid">
