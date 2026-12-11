@@ -193,7 +193,7 @@ function sendViaSmtp({ host, port, secure, user, pass, fromName, fromAddress, to
           '.'
         ].filter((v) => v !== null).join('\r\n');
         await cmd(msg, [250]);
-        await cmd('QUIT', [221, 250]).catch(() => {});
+        await cmd('QUIT', [221, 250]).catch(() => { });
         cleanup();
         resolve({ ok: true, provider: 'smtp' });
       } catch (err) {
@@ -481,20 +481,20 @@ function dispatchMultiChannelAlert({ subject, textBody, clientEmail, clientName,
   const cfg = getIntegrationConfig({ maskSecrets: false });
   setImmediate(async () => {
     if (cfg.email.enabled && cfg.email.adminTo) {
-      sendEmail({ to: cfg.email.adminTo, subject, textBody }).catch(() => {});
+      sendEmail({ to: cfg.email.adminTo, subject, textBody }).catch(() => { });
       if (clientEmail && clientConfirmBody) {
         sendEmail({
           to: clientEmail,
           subject: `Confirmation: ${subject}`,
           textBody: `Hello ${clientName || 'there'},\n\n${clientConfirmBody}\n\nManrealestate and Logistics LLC\n5334 Maywood Dr, Whitestown, Indiana 46075\nPhone: +1 (484) 406-5788`
-        }).catch(() => {});
+        }).catch(() => { });
       }
     }
     if (cfg.whatsapp.enabled && ['meta_cloud', 'twilio_whatsapp'].includes(cfg.whatsapp.provider)) {
-      sendWhatsApp({ to: cfg.whatsapp.adminTo, body: `${subject}\n${textBody}` }).catch(() => {});
+      sendWhatsApp({ to: cfg.whatsapp.adminTo, body: `${subject}\n${textBody}` }).catch(() => { });
     }
     if (cfg.sms.enabled && ['twilio_sms', 'twilio_ready'].includes(cfg.sms.provider)) {
-      sendSms({ to: cfg.sms.adminTo, body: `${subject}: ${textBody.slice(0, 260)}` }).catch(() => {});
+      sendSms({ to: cfg.sms.adminTo, body: `${subject}: ${textBody.slice(0, 260)}` }).catch(() => { });
     }
   });
 }

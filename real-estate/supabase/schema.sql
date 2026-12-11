@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS public.branches (
   email TEXT                                       -- e.g. 'info@manrealestate.com'
 );
 
--- 3. SYSTEM SETTINGS (Company, Website CMS, Hero Slider, Social Links, Email, WhatsApp, SMS, Supabase)
+-- 3. SYSTEM SETTINGS (Company, Website CMS, Hero Slider, Social Links, Email, SMS, Supabase)
 CREATE TABLE IF NOT EXISTS public.settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
@@ -292,12 +292,12 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
 
 CREATE TABLE IF NOT EXISTS public.communication_logs (
   id BIGSERIAL PRIMARY KEY,
-  channel TEXT NOT NULL,                           -- 'email' | 'whatsapp' | 'sms'
+  channel TEXT NOT NULL,                           -- 'email' | 'sms'
   direction TEXT NOT NULL DEFAULT 'outbound',      -- 'outbound' | 'inbound'
   recipient TEXT NOT NULL,
   subject TEXT,
   body TEXT NOT NULL,
-  provider TEXT,                                   -- 'smtp' | 'resend' | 'sendgrid' | 'meta_whatsapp' | 'twilio_whatsapp' | 'twilio_sms'
+  provider TEXT,                                   -- 'smtp' | 'resend' | 'sendgrid' | 'twilio_sms'
   status TEXT NOT NULL DEFAULT 'sent',             -- 'sent' | 'failed' | 'queued' | 'received'
   error_message TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

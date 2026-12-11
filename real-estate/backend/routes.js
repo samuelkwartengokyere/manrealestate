@@ -13,7 +13,7 @@ const {
 const { mountTransport, createTransportJob } = require('./transport');
 const { mountSms } = require('./sms');
 const {
-  getIntegrationConfig, sendEmail, sendWhatsApp, sendSms,
+  getIntegrationConfig, sendEmail, sendSms,
   testSupabaseConnection, syncToSupabase, dispatchMultiChannelAlert, logComm
 } = require('./integrations');
 const {
@@ -1750,14 +1750,13 @@ function mount(app) {
       'enquiry_auto_reply', 'registration_open', 'owner_portal', 'reporting_currency',
       'sms_phone', 'sms_provider', 'sms_template', 'whatsapp_template', 'twilio_sid', 'twilio_from',
       'twilio_auth_token', 'sms_api_enabled',
-      'whatsapp_api_enabled', 'whatsapp_provider', 'whatsapp_phone_number_id', 'whatsapp_access_token', 'whatsapp_twilio_from',
       'email_enabled', 'email_provider', 'email_from_name', 'email_from_address', 'email_admin_to', 'email_reply_to',
       'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_pass', 'resend_api_key', 'sendgrid_api_key', 'inbound_email_secret',
       'supabase_enabled', 'supabase_auto_sync', 'supabase_url', 'supabase_anon_key', 'supabase_service_role_key', 'supabase_db_url'
     ];
     const secretKeys = [
       'smtp_pass', 'resend_api_key', 'sendgrid_api_key', 'inbound_email_secret',
-      'whatsapp_access_token', 'twilio_auth_token',
+      'twilio_auth_token',
       'supabase_anon_key', 'supabase_service_role_key', 'supabase_db_url'
     ];
     const requiredKeys = ['org_name', 'org_address', 'org_phone', 'org_email', 'reporting_currency'];
@@ -1768,7 +1767,7 @@ function mount(app) {
       if (secretKeys.includes(key) && (!raw || raw.includes('••••'))) return;
       const clean = text(raw, 1200, { required: requiredKeys.includes(key), label: key });
       if (key === 'reporting_currency' && !/^[A-Z]{3}$/.test(clean)) fail(400, 'Use a three-letter currency code.');
-      if (['registration_open', 'owner_portal', 'email_enabled', 'smtp_secure', 'whatsapp_api_enabled', 'sms_api_enabled', 'supabase_enabled', 'supabase_auto_sync'].includes(key) && !['true', 'false'].includes(clean)) {
+      if (['registration_open', 'owner_portal', 'email_enabled', 'smtp_secure', 'sms_api_enabled', 'supabase_enabled', 'supabase_auto_sync'].includes(key) && !['true', 'false'].includes(clean)) {
         fail(400, `Choose true or false for ${key}.`);
       }
       run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, clean]);
@@ -1786,16 +1785,6 @@ function mount(app) {
     });
     audit(req.user.id, 'integration.test_email', 'settings', null, `Sent test email to ${to} via ${result.provider}.`);
     res.json({ ok: true, message: `Test email sent to ${to} via ${result.provider.toUpperCase()}!` });
-  }));
-
-  app.post('/api/admin/integrations/test-whatsapp', requirePerm('settings.manage'), asyncRoute(async (req, res) => {
-    const to = text(req.body?.to || setting('org_whatsapp', '+14844065788'), 40, { required: true, label: 'WhatsApp number' });
-    const result = await sendWhatsApp({
-      to,
-      body: `Manrealestate and Logistics LLC: Live WhatsApp API test succeeded (${today()}).`
-    });
-    audit(req.user.id, 'integration.test_whatsapp', 'settings', null, `Sent test WhatsApp to ${to} via ${result.provider}.`);
-    res.json({ ok: true, message: `Test WhatsApp message sent to ${to}!` });
   }));
 
   app.post('/api/admin/integrations/test-sms', requirePerm('settings.manage'), asyncRoute(async (req, res) => {

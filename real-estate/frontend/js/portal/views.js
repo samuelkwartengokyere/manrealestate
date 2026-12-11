@@ -134,7 +134,7 @@ export async function overview(root, ctx) {
       <div>
         <div class="badge" style="background:rgba(255,255,255,0.16);color:#e0f2fe;margin-bottom:8px">Manrealestate and Logistics LLC · Operations Command</div>
         <h1>Good ${greet}, ${esc((ctx.user.fullName || 'Admin').split(' ')[0])}</h1>
-        <p>Manage furnished housing placements, live expedited freight tracking, property listings, owners, WhatsApp/SMS configs, and public hero sliders.</p>
+        <p>Manage furnished housing placements, live expedited freight tracking, property listings, owners, Email/SMS configs, and public hero sliders.</p>
       </div>
       <div class="row-actions">
         <button class="btn btn-primary" id="quick-prop" type="button">+ Add Property</button>
@@ -1735,7 +1735,7 @@ export async function cases(root, ctx) {
   });
 }
 
-/* ==================== 9. SYSTEM CONFIGURATIONS (COMPANY, SOCIAL, EMAIL, WHATSAPP/SMS, SUPABASE & DB, OFFICES) ==================== */
+/* ==================== 9. SYSTEM CONFIGURATIONS (COMPANY, SOCIAL, EMAIL, SMS, SUPABASE & DB, OFFICES) ==================== */
 export async function settings(root, ctx) {
   let [data, siteCms] = await Promise.all([
     api('/api/settings'),
@@ -1755,24 +1755,23 @@ export async function settings(root, ctx) {
     const msg = data.messaging || {};
     const integ = data.integrations || {};
     const em = integ.email || {};
-    const wa = integ.whatsapp || {};
     const sm = integ.sms || {};
     const sb = integ.supabase || {};
     const logs = data.commLogs || [];
     const dbInfo = data.database || { fileName: 'ihpms.db', sizeBytes: 0, tables: {} };
-    const waDigits = digits(wa.adminTo || msg.whatsapp || company.whatsapp || company.phone);
+    const waDigits = digits(msg.whatsapp || company.whatsapp || company.phone);
     const smsDigits = digits(sm.adminTo || msg.smsPhone || company.phone);
 
     root.innerHTML = `${head(
       'System Configurations & Integrations',
-      'Configure Email (Send & Receive), Supabase PostgreSQL, WhatsApp Cloud/Twilio, SMS Gateway, Social Media handles, and company settings.',
+      'Configure Email (Send & Receive), SMS Gateway, Supabase PostgreSQL, Social Media handles, and company settings.',
       '<a class="btn btn-line" href="#/website">Open Website CMS →</a>'
     )}
       <div class="tab-strip" role="tablist">
         <button type="button" class="${activeTab === 'company' ? 'on' : ''}" data-cfg-tab="company">Company &amp; Contact</button>
         <button type="button" class="${activeTab === 'social' ? 'on' : ''}" data-cfg-tab="social">Social Media</button>
         <button type="button" class="${activeTab === 'email' ? 'on' : ''}" data-cfg-tab="email">Email (Send &amp; Receive)</button>
-        <button type="button" class="${activeTab === 'messaging' ? 'on' : ''}" data-cfg-tab="messaging">WhatsApp &amp; SMS</button>
+        <button type="button" class="${activeTab === 'messaging' ? 'on' : ''}" data-cfg-tab="messaging">SMS</button>
         <button type="button" class="${activeTab === 'database' ? 'on' : ''}" data-cfg-tab="database">Supabase &amp; Database</button>
         <button type="button" class="${activeTab === 'offices' ? 'on' : ''}" data-cfg-tab="offices">Offices &amp; Regions</button>
       </div>
@@ -1824,6 +1823,7 @@ export async function settings(root, ctx) {
               <label class="field"><span>Primary Phone</span><input name="org_phone" required value="${esc(company.phone || '')}"></label>
               <label class="field"><span>Public Email</span><input name="org_email" required value="${esc(company.email || '')}"></label>
             </div>
+            <label class="field"><span>WhatsApp Icon Number (Direct Click-to-Chat)</span><input name="org_whatsapp" value="${esc(company.whatsapp || msg.whatsapp || '')}" placeholder="+14844065788"></label>
             <label class="field"><span>Reporting Currency</span><input name="reporting_currency" required maxlength="3" value="${esc(data.reportingCurrency || 'USD')}"></label>
             <label class="field"><span>Website Enquiry Auto-Confirmation</span><textarea name="enquiry_auto_reply" required>${esc(data.enquiryAutoReply || '')}</textarea></label>
             <button class="btn btn-primary" type="submit">Save Company Settings</button>
@@ -1926,62 +1926,27 @@ export async function settings(root, ctx) {
           <form id="cfg-msg" class="card panel" style="display:grid;gap:14px">
             <div class="panel-head" style="margin-bottom:0">
               <div>
-                <h3>WhatsApp Business Configuration</h3>
-                <p class="hint">Configure Meta WhatsApp Cloud API, Twilio WhatsApp, or Direct Click-to-Chat (<code>wa.me</code>) links.</p>
+                <h3>Public SMS &amp; Direct Click-to-Chat Links</h3>
+                <p class="hint">Configure the public phone number and pre-filled message used when visitors click your SMS or WhatsApp icons on the website.</p>
               </div>
-              <span class="badge ${wa.enabled ? 'b-ok' : 'b-info'}">${wa.enabled ? 'API Active' : 'Direct Links Ready'}</span>
+              <span class="badge b-info">Direct Links Ready</span>
             </div>
             <div class="grid-2">
-              <label class="field"><span>WhatsApp Business Number</span><input name="org_whatsapp" required value="${esc(wa.adminTo || msg.whatsapp || company.whatsapp || '')}" placeholder="+14844065788"></label>
               <label class="field"><span>Public SMS Display Number</span><input name="sms_phone" required value="${esc(sm.adminTo || msg.smsPhone || company.phone || '')}" placeholder="+1 (484) 406-5788"></label>
+              <label class="field"><span>WhatsApp Icon Number (wa.me)</span><input name="org_whatsapp" required value="${esc(msg.whatsapp || company.whatsapp || '')}" placeholder="+14844065788"></label>
             </div>
-
-            <label class="check-item">
-              <input type="checkbox" name="whatsapp_api_enabled" value="true" ${wa.enabled ? 'checked' : ''}>
-              <span>Auto-send WhatsApp Alerts <small>Send automated WhatsApp API alerts to admin on incoming requests</small></span>
-            </label>
-
-            <label class="field"><span>WhatsApp Provider</span>
-              <select name="whatsapp_provider">
-                <option value="direct_link" ${wa.provider === 'direct_link' ? 'selected' : ''}>Direct Click-to-Chat (wa.me Links · Zero Cost)</option>
-                <option value="meta_cloud" ${wa.provider === 'meta_cloud' ? 'selected' : ''}>Meta WhatsApp Cloud API</option>
-                <option value="twilio_whatsapp" ${wa.provider === 'twilio_whatsapp' ? 'selected' : ''}>Twilio WhatsApp API</option>
-              </select>
-            </label>
-
-            <div class="grid-2">
-              <label class="field"><span>Meta WhatsApp Phone Number ID</span><input name="whatsapp_phone_number_id" value="${esc(wa.phoneNumberId || '')}" placeholder="123456789012345"></label>
-              <label class="field"><span>Meta Permanent Access Token</span><input name="whatsapp_access_token" type="password" placeholder="${wa.hasAccessToken ? 'Saved (leave blank to keep)' : 'EAAGxxxxxxxxxxxx'}"></label>
-              <label class="field"><span>Twilio WhatsApp From</span><input name="whatsapp_twilio_from" value="${esc(wa.twilioFrom || 'whatsapp:+14155238886')}" placeholder="whatsapp:+14155238886"></label>
-            </div>
-
-            <label class="field"><span>Default WhatsApp Greeting Template</span><textarea name="whatsapp_template" style="min-height:72px">${esc(wa.template || msg.whatsappTemplate || '')}</textarea></label>
             <label class="field"><span>Public Website SMS Greeting Template</span><textarea name="sms_template" style="min-height:72px">${esc(sm.template || msg.smsTemplate || '')}</textarea></label>
-            <button class="btn btn-primary" type="submit">Save WhatsApp Settings</button>
+            <label class="field"><span>WhatsApp Icon Greeting Message</span><textarea name="whatsapp_template" style="min-height:72px">${esc(msg.whatsappTemplate || '')}</textarea></label>
+            <button class="btn btn-primary" type="submit">Save Public Link Settings</button>
           </form>
 
           <div class="stack" style="display:grid;gap:16px;align-content:start">
             <div class="card panel" style="display:grid;gap:12px">
-              <h3>WhatsApp Live Tests &amp; Direct Links</h3>
-              <p class="hint">Test your public click-to-chat links or send an automated WhatsApp API test message:</p>
+              <h3>Test Direct Website Links</h3>
+              <p class="hint">Preview the direct SMS and WhatsApp click-to-chat links visitors use on your site:</p>
               <div class="row-actions">
-                <a class="btn btn-emerald btn-sm" href="https://wa.me/${waDigits}?text=${encodeURIComponent(wa.template || '')}" target="_blank" rel="noreferrer">Open WhatsApp Link ↗</a>
-                <a class="btn btn-line btn-sm" href="sms:+${smsDigits}?body=${encodeURIComponent(sm.template || '')}">Open Public SMS Link ↗</a>
-                <button class="btn btn-primary btn-sm" id="test-wa-api" type="button">Send Test WhatsApp API</button>
-              </div>
-            </div>
-
-            <div class="card panel" style="display:grid;gap:10px">
-              <h3>Recent WhatsApp Activity Logs</h3>
-              <div class="queue-list">
-                ${logs.filter((l) => l.channel === 'whatsapp').slice(0, 6).map((l) => `
-                  <div class="queue-item" style="cursor:default">
-                    <div>
-                      <strong>WHATSAPP → ${esc(l.recipient)}</strong>
-                      <small>${esc(l.body.slice(0, 64))}${l.errorMessage ? ` · ${esc(l.errorMessage)}` : ''}</small>
-                    </div>
-                    <span class="badge ${l.status === 'failed' ? 'b-err' : 'b-ok'}">${esc(l.status)}</span>
-                  </div>`).join('') || '<p class="hint">No WhatsApp API dispatches yet.</p>'}
+                <a class="btn btn-line btn-sm" href="sms:+${smsDigits}?body=${encodeURIComponent(sm.template || msg.smsTemplate || '')}">Open Public SMS Link ↗</a>
+                <a class="btn btn-emerald btn-sm" href="https://wa.me/${waDigits}?text=${encodeURIComponent(msg.whatsappTemplate || '')}" target="_blank" rel="noreferrer">Open WhatsApp Icon Link ↗</a>
               </div>
             </div>
           </div>
@@ -2159,20 +2124,10 @@ export async function settings(root, ctx) {
     root.querySelector('#cfg-msg')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(e.target));
-      body.whatsapp_api_enabled = e.target.elements.whatsapp_api_enabled.checked ? 'true' : 'false';
       await api('/api/settings', { method: 'PATCH', body });
-      ctx.toast('WhatsApp configurations saved!');
+      ctx.toast('Public link settings saved!');
       data = await api('/api/settings');
       draw();
-    });
-
-    root.querySelector('#test-wa-api')?.addEventListener('click', async () => {
-      try {
-        const res = await api('/api/admin/integrations/test-whatsapp', { method: 'POST', body: {} });
-        ctx.toast(res.message || 'Test WhatsApp sent!');
-        data = await api('/api/settings');
-        draw();
-      } catch (err) { ctx.toast(err.message); }
     });
 
     root.querySelector('#cfg-supabase')?.addEventListener('submit', async (e) => {
