@@ -1,61 +1,61 @@
 :root {
-  --bg: #f8fafc;
+  --bg: #f7faf8;
   --bg-elev: #ffffff;
-  --bg-sunken: #f1f5f9;
-  --ink: #0f172a;
-  --ink-soft: #475569;
-  --ink-faint: #64748b;
-  --line: #e2e8f0;
-  --line-strong: #cbd5e1;
-  --navy: #0f172a;
-  --navy-2: #1e293b;
-  --brand: #2563eb;
-  --brand-2: #1d4ed8;
-  --brand-soft: #eff6ff;
+  --bg-sunken: #edf5f0;
+  --ink: #0c2419;
+  --ink-soft: #345245;
+  --ink-faint: #587568;
+  --line: #d9e8df;
+  --line-strong: #bdd5c7;
+  --navy: #0b3d24;
+  --navy-2: #14532d;
+  --brand: #15803d;
+  --brand-2: #166534;
+  --brand-soft: #ecfdf3;
   --emerald: #059669;
   --emerald-2: #10b981;
-  --emerald-soft: #ecfdf5;
+  --emerald-soft: #e6f7ef;
   --copper: #d97706;
   --copper-soft: #fffbeb;
   --danger: #dc2626;
   --danger-soft: #fef2f2;
   --warn: #b45309;
   --warn-soft: #fffbeb;
-  --info: #2563eb;
-  --info-soft: #eff6ff;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 24px 60px rgba(15, 23, 42, 0.12);
+  --info: #15803d;
+  --info-soft: #ecfdf3;
+  --shadow-sm: 0 1px 2px rgba(6, 78, 59, 0.06);
+  --shadow: 0 10px 30px rgba(6, 78, 59, 0.08);
+  --shadow-lg: 0 24px 60px rgba(6, 78, 59, 0.14);
   --radius: 16px;
   --radius-sm: 10px;
-  --sidebar: #0f172a;
-  --sidebar-text: #e2e8f0;
+  --sidebar: #072717;
+  --sidebar-text: #e2f3ea;
   --font: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --serif: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, sans-serif;
-  --chart-1: #059669;
-  --chart-2: #2563eb;
+  --chart-1: #15803d;
+  --chart-2: #10b981;
   --chart-3: #d97706;
-  --chart-4: #7c3aed;
-  --focus: #2563eb;
+  --chart-4: #047857;
+  --focus: #15803d;
   color-scheme: light;
 }
 
 [hidden] { display: none !important; }
 
 [data-theme="dark"] {
-  --bg: #0b1120;
-  --bg-elev: #111827;
-  --bg-sunken: #1e293b;
-  --ink: #f8fafc;
-  --ink-soft: #cbd5e1;
-  --ink-faint: #94a3b8;
-  --line: rgba(148, 163, 184, 0.16);
-  --line-strong: rgba(148, 163, 184, 0.28);
-  --navy: #f8fafc;
-  --navy-2: #e2e8f0;
-  --brand: #3b82f6;
-  --brand-2: #60a5fa;
-  --brand-soft: rgba(59, 130, 246, 0.15);
+  --bg: #07150e;
+  --bg-elev: #0d2117;
+  --bg-sunken: #143022;
+  --ink: #f4fbf7;
+  --ink-soft: #c5dfd0;
+  --ink-faint: #8eb39f;
+  --line: rgba(134, 239, 172, 0.16);
+  --line-strong: rgba(134, 239, 172, 0.28);
+  --navy: #f4fbf7;
+  --navy-2: #d6efe0;
+  --brand: #22c55e;
+  --brand-2: #4ade80;
+  --brand-soft: rgba(34, 197, 94, 0.15);
   --emerald: #34d399;
   --emerald-2: #6ee7b7;
   --emerald-soft: rgba(52, 211, 153, 0.14);
@@ -65,17 +65,17 @@
   --danger-soft: rgba(248, 113, 113, 0.14);
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, 0.14);
-  --info: #60a5fa;
-  --info-soft: rgba(96, 165, 250, 0.15);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.5);
-  --sidebar: #060a14;
-  --sidebar-text: #e2e8f0;
-  --chart-1: #34d399;
-  --chart-2: #60a5fa;
+  --info: #4ade80;
+  --info-soft: rgba(34, 197, 94, 0.15);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.52);
+  --sidebar: #05120b;
+  --sidebar-text: #e2f3ea;
+  --chart-1: #22c55e;
+  --chart-2: #34d399;
   --chart-3: #fbbf24;
-  --chart-4: #a78bfa;
+  --chart-4: #86efac;
   color-scheme: dark;
 }
 
@@ -136,9 +136,10 @@ p { margin: 0; }
 .btn:active { transform: translateY(0); }
 .btn-primary {
   background: var(--brand); color: #ffffff;
-  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.24);
+  box-shadow: 0 6px 18px rgba(21, 128, 61, 0.26);
 }
-.btn-primary:hover { background: var(--brand-2); box-shadow: 0 10px 24px rgba(37, 99, 235, 0.3); }
+.btn-primary:hover { background: var(--brand-2); box-shadow: 0 10px 24px rgba(21, 128, 61, 0.34); }
+[data-theme="dark"] .btn-primary { color: #052e16; }
 .btn-emerald {
   background: var(--emerald); color: #ffffff;
   box-shadow: 0 6px 18px rgba(5, 150, 105, 0.24);
@@ -322,8 +323,8 @@ div.checks label:has(input:checked) { border-color: var(--brand); background: va
 
 .toast-wrap { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 95; }
 .toast {
-  min-width: 260px; max-width: 390px; background: #0f172a; color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  min-width: 260px; max-width: 390px; background: #064e3b; color: #f4fbf7;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px; padding: 13px 16px; font-size: 14px; font-weight: 500;
   box-shadow: var(--shadow-lg); animation: rise .28s ease;
 }

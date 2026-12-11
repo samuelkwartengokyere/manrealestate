@@ -132,7 +132,7 @@ export async function overview(root, ctx) {
     ${data.staleServer ? `<div class="card" style="padding:14px 18px;margin-bottom:16px;background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--warn);font-size:13.5px;font-weight:600">Restart <code>npm start</code> in your terminal to activate the latest backend APIs (CMS saving, Avatar upload, DB backups, and Tracking checkpoints).</div>` : ''}
     <section class="admin-hero">
       <div>
-        <div class="badge" style="background:rgba(255,255,255,0.16);color:#e0f2fe;margin-bottom:8px">Manrealestate and Logistics LLC · Operations Command</div>
+        <div class="badge" style="background:rgba(255,255,255,0.16);color:#ecfdf5;margin-bottom:8px">Manrealestate and Logistics LLC · Operations Command</div>
         <h1>Good ${greet}, ${esc((ctx.user.fullName || 'Admin').split(' ')[0])}</h1>
         <p>Manage furnished housing placements, live expedited freight tracking, property listings, owners, Email/SMS configs, and public hero sliders.</p>
       </div>
@@ -1036,7 +1036,7 @@ function mountLiveFleetMap(container, job, vp, latestLocation) {
   }).addTo(map);
 
   // Completed leg (solid emerald-blue) & remaining leg (dashed blue)
-  L.polyline([origin, currentPos], { color: '#2563eb', weight: 4, opacity: 0.95 }).addTo(map);
+  L.polyline([origin, currentPos], { color: '#15803d', weight: 4, opacity: 0.95 }).addTo(map);
   L.polyline([currentPos, dest], { color: '#0ea5e9', weight: 3.5, dashArray: '8 8', opacity: 0.78 }).addTo(map);
 
   const originIcon = L.divIcon({ className: '', html: '<div class="leaflet-end-dot" title="Origin Pickup"></div>', iconSize: [13, 13], iconAnchor: [6, 6] });
@@ -1168,7 +1168,7 @@ export async function transport(root, ctx, id) {
 
           <div class="ring-gauges">
             ${ringSvg(vp.fuel, '#ea580c', `${vp.fuel}%`, 'Fuel')}
-            ${ringSvg(vp.pct || 42, '#2563eb', `${vp.rangeMi} mi`, 'Range')}
+            ${ringSvg(vp.pct || 42, '#15803d', `${vp.rangeMi} mi`, 'Range')}
             ${ringSvg(vp.brakeHealth, vp.brakeHealth < 50 ? '#dc2626' : '#10b981', `${vp.brakeHealth}%`, 'Health')}
           </div>
         </div>
@@ -1290,7 +1290,7 @@ export async function transport(root, ctx, id) {
                   <svg viewBox="0 0 112 112" aria-hidden="true">
                     <defs>
                       <linearGradient id="svcGrad" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stop-color="#2563eb"/>
+                        <stop offset="0%" stop-color="#15803d"/>
                         <stop offset="100%" stop-color="#06b6d4"/>
                       </linearGradient>
                     </defs>
@@ -1497,7 +1497,7 @@ export async function transport(root, ctx, id) {
     if (activeSubTab === 'dashboard') {
       const c = root.querySelector('#fleet-activity-chart');
       if (c) {
-        const blue = cssVar('--brand') || '#2563eb';
+        const blue = cssVar('--brand') || '#15803d';
         chart(c, {
           type: 'line',
           data: {
@@ -1507,7 +1507,7 @@ export async function transport(root, ctx, id) {
               data: [420, 360, 690, 580, 740, 890],
               borderColor: blue,
               borderWidth: 2.8,
-              backgroundColor: 'rgba(37, 99, 235, 0.14)',
+              backgroundColor: 'rgba(21, 128, 61, 0.14)',
               fill: true,
               tension: 0.44,
               pointRadius: 5,
