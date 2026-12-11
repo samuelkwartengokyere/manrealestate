@@ -93,7 +93,7 @@ async function renderNotifDropdown() {
     if (countEl) countEl.textContent = `${data.unread || 0} unread`;
     if (items[0]?.id && items[0].id > lastNotifId) lastNotifId = items[0].id;
     list.innerHTML = items.map((n) => `
-      <a class="notif-drop-item ${n.read ? '' : 'unread'}" href="${esc(n.href || '#/notifications')}">
+      <a class="notif-drop-item ${n.read ? '' : 'unread'}" href="#/notifications/${n.id}" data-notif-id="${n.id}">
         <span class="notif-dot"></span>
         <div style="min-width:0;flex:1">
           <strong>${esc(n.title)}</strong>
@@ -280,11 +280,21 @@ function shell() {
     bellBtn.setAttribute('aria-expanded', String(open));
     if (open) renderNotifDropdown();
   };
-  notifDrop.addEventListener('click', (e) => { if (e.target.closest('a')) closeNotif(); });
+  notifDrop.addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (!link) return;
+    closeNotif();
+    const target = link.getAttribute('href');
+    if (target && location.hash === target) {
+      e.preventDefault();
+      route();
+    }
+  });
   document.querySelector('#notif-mark-all').onclick = async () => {
     await api('/api/notifications/read', { method: 'POST', body: {} }).catch(() => {});
     updateUnreadBadge(0);
     await renderNotifDropdown();
+    if (location.hash.startsWith('#/notifications')) route();
     toast('All notifications marked read.');
   };
 

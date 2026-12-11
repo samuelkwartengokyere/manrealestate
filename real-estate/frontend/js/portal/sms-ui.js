@@ -778,7 +778,7 @@ export async function mountSmsModule(container, ctx) {
             labels: byDay.length ? byDay.map((d) => d.day) : ['No Activity Yet'],
             datasets: [
               { label: 'Delivered', data: byDay.length ? byDay.map((d) => d.delivered) : [0], backgroundColor: cssVar('--emerald') || '#059669', borderRadius: 6 },
-              { label: 'Pending', data: byDay.length ? byDay.map((d) => d.pending) : [0], backgroundColor: cssVar('--copper') || '#d97706', borderRadius: 6 },
+              { label: 'Pending', data: byDay.length ? byDay.map((d) => d.pending) : [0], backgroundColor: cssVar('--chart-3') || '#22c55e', borderRadius: 6 },
               { label: 'Prepared (Direct Link)', data: byDay.length ? byDay.map((d) => d.prepared) : [0], backgroundColor: cssVar('--brand') || '#15803d', borderRadius: 6 },
               { label: 'Failed', data: byDay.length ? byDay.map((d) => d.failed) : [0], backgroundColor: cssVar('--danger') || '#dc2626', borderRadius: 6 }
             ]

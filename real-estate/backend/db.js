@@ -675,147 +675,12 @@ function seed() {
     run(`INSERT INTO property_images (property_id, url, caption, sort_order) VALUES (?, ?, ?, 1)`, [id, alt, 'Interior']);
   });
 
-  const apps = [
-    ['IH-APP-2026-1042', 'fatima.diallo@ihpms.demo', 'Accra Central', 'Fatima Diallo', 'fatima.diallo@ihpms.demo', '+233 55 010 1940', 'refugee_document', null,
-      'displaced_family', 'assessed', 4, 2, 2, 2200, 'GHS', 'Market trading', 'Staying with relatives in Madina after leaving Tamale',
-      'Accra', 'house', 3, 1500, 'high', 'Step-free entrance and a ground-floor bathroom. A child uses a wheelchair.',
-      'Our house in Tamale flooded in October. We are four people and need a ground-floor home near a school.',
-      null, 'kofi@ihpms.demo', null, null, 'IH-ACC-021', '2026-11-18T09:12:00.000Z'],
-    ['IH-APP-2026-1033', 'esi.boateng@ihpms.demo', 'Accra Central', 'Esi Boateng', 'esi.boateng@ihpms.demo', '+233 55 010 1944', 'ghana_card', null,
-      'single_parent', 'approved', 3, 1, 2, 1900, 'GHS', 'School administrator', 'Renting a single room in Kaneshie',
-      'Accra', 'house', 2, 1400, 'medium', 'A quiet room for homework and a secure compound.',
-      'I am looking for a two-bedroom home I can afford on one income, with space for my children.',
-      'Income and household size fit the subsidised programme in Accra. Waiting for a home offer. Decision made by a housing officer.',
-      'kofi@ihpms.demo', 'ama@ihpms.demo', '2026-12-02T15:10:00.000Z', 'IH-ACC-027', '2026-11-02T11:00:00.000Z'],
-    ['IH-APP-2026-1048', 'kojo.asante@ihpms.demo', 'Accra Central', 'Kojo Asante', 'kojo.asante@ihpms.demo', '+233 55 010 1950', 'ghana_card', null,
-      'general', 'under_review', 2, 2, 0, 4800, 'GHS', 'Software engineer', 'Renting in Tema',
-      'Accra', 'apartment', 2, 3000, 'low', '',
-      'We are moving closer to work in Accra and can consider Labone or Cantonments.',
-      null, 'kofi@ihpms.demo', null, null, 'IH-ACC-014', '2026-12-04T08:40:00.000Z'],
-    ['IH-APP-2026-0991', null, 'Accra Central', 'Samuel Quaye', 'samuel.quaye@example.com', '+233 20 100 2200', 'ghana_card', null,
-      'general', 'declined', 5, 2, 3, 800, 'GHS', 'Casual work', 'Sharing a room',
-      'Accra', 'house', 3, 400, 'medium', '',
-      'Asked for a three-bedroom house in Accra.',
-      'No home currently in Accra meets this budget for the household size. The officer recorded a referral to the subsidised waitlist. This was a human decision, not an automated score.',
-      'kofi@ihpms.demo', 'kofi@ihpms.demo', '2026-10-20T16:00:00.000Z', null, '2026-10-09T10:00:00.000Z'],
-    ['IH-APP-2026-1102', null, 'Accra Central', 'Mariam Idrisu', 'mariam.idrissu@example.com', '+233 24 880 1140', 'none', null,
-      'emergency', 'submitted', 5, 2, 3, 1600, 'GHS', 'Not currently employed', 'Displaced from a flooded room this week',
-      'Accra', 'house', 3, 1600, 'emergency', 'Ground floor if possible.',
-      'The family needs a place this week. A housing officer still has to review the application.',
-      null, null, null, null, null, '2026-12-09T07:20:00.000Z'],
-    ['IH-APP-2026-1019', 'lydia.nyarko@ihpms.demo', 'Accra Central', 'Lydia Nyarko', 'lydia.nyarko@ihpms.demo', '+233 55 010 1962', 'ghana_card', null,
-      'special_needs', 'info_requested', 3, 2, 1, 2600, 'GHS', 'Nurse', 'Family house with stairs',
-      'Accra', 'apartment', 2, 2000, 'medium', 'Step-free shower and grab rails.',
-      'My father is moving in with us and cannot manage stairs.',
-      null, 'adwoa@ihpms.demo', null, null, null, '2026-11-28T13:15:00.000Z'],
-    ['IH-APP-2026-1088', 'ibrahim.sule@ihpms.demo', 'Accra Central', 'Ibrahim Sule', 'ibrahim.sule@ihpms.demo', '+233 55 010 1970', 'passport', null,
-      'general', 'offered', 1, 1, 0, 3500, 'GHS', 'New role with a bank', 'Arriving from Kumasi',
-      'Accra', 'studio', 1, 2200, 'medium', '',
-      'I need a short stay in Osu from January while I find a longer lease.',
-      'Short-stay studio matches the request. Offer sent for the applicant to accept. Not an automatic allocation.',
-      'kofi@ihpms.demo', 'kofi@ihpms.demo', '2026-12-06T11:00:00.000Z', 'IH-ACC-041', '2026-12-05T09:00:00.000Z'],
-    ['IH-APP-2026-0970', 'brian.otieno@ihpms.demo', 'Nairobi', 'Brian Otieno', 'brian.otieno@ihpms.demo', '+254 701 222 018', 'national_id', null,
-      'low_income', 'assessed', 3, 2, 1, 42000, 'KES', 'Shop assistant', 'Single room in Pipeline',
-      'Nairobi', 'apartment', 2, 40000, 'medium', '',
-      'We need a two-bedroom home we can keep on one wage.',
-      null, 'wanjiku@ihpms.demo', null, null, 'IH-NBO-009', '2026-11-21T08:00:00.000Z'],
-    ['IH-APP-2026-0962', 'sophie.clarke@ihpms.demo', 'London', 'Sophie Clarke', 'sophie.clarke@ihpms.demo', '+44 7700 900772', 'none', null,
-      'special_needs', 'under_review', 1, 1, 0, 2100, 'GBP', 'University technician', 'Staying with a friend',
-      'London', 'apartment', 2, 1700, 'high', 'Wheelchair entrance and an accessible bathroom.',
-      'I use a wheelchair and need a level entrance. I can view by video before travelling.',
-      null, 'helen.staff@ihpms.demo', null, null, 'IH-LON-007', '2026-12-01T18:10:00.000Z'],
-    ['IH-APP-2025-2210', 'abena.mensah@ihpms.demo', 'Accra Central', 'Abena Mensah', 'abena.mensah@ihpms.demo', '+233 24 411 2200', 'ghana_card', null,
-      'general', 'allocated', 2, 2, 0, 7000, 'GHS', 'Architect', 'Previous flat in Osu',
-      'Accra', 'apartment', 2, 4500, 'low', '',
-      'Completed allocation. Kept so the household history stays intact.',
-      'Allocated to Cantonments Garden Flat after a viewing.',
-      'kofi@ihpms.demo', 'ama@ihpms.demo', '2026-02-20T10:00:00.000Z', 'IH-ACC-008', '2026-02-01T10:00:00.000Z']
-  ];
-
+  // Operational tables (housing requests, displaced cases, enquiries, transport jobs, notifications)
+  // start empty so the Admin Dashboard displays only real submissions and activity.
   const aid = {};
-  apps.forEach((a) => {
-    const id = Number(run(
-      `INSERT INTO applications (
-        reference, user_id, branch_id, full_name, email, phone, id_type, id_ref, category, status,
-        household_size, adults, children, income_monthly, currency, employment, current_housing,
-        preferred_city, preferred_type, bedrooms_needed, budget, urgency, accessibility_needs, narrative,
-        decision_reason, assigned_officer_id, decided_by, decided_at, property_interest_id, created_at, updated_at
-      ) VALUES (${new Array(31).fill('?').join(',')})`,
-      [a[0], a[1] ? uid[a[1]] : null, branchId[a[2]], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15], a[16], a[17], a[18], a[19], a[20], a[21], a[22], a[23], a[24], a[25] ? uid[a[25]] : null, a[26] ? uid[a[26]] : null, a[27], a[28] ? pid[a[28]] : null, a[29], stamp]
-    ).lastInsertRowid);
-    aid[a[0]] = id;
-  });
-
-  [
-    [aid['IH-APP-2026-1042'], 'partner', 'adult', null],
-    [aid['IH-APP-2026-1042'], 'child', 'child', 'Uses a wheelchair. Recorded only so the home can be matched for step-free access.'],
-    [aid['IH-APP-2026-1042'], 'child', 'child', null],
-    [aid['IH-APP-2026-1033'], 'child', 'child', null],
-    [aid['IH-APP-2026-1033'], 'child', 'youth', null],
-    [aid['IH-APP-2026-1102'], 'partner', 'adult', null],
-    [aid['IH-APP-2026-1102'], 'child', 'child', null],
-    [aid['IH-APP-2026-1019'], 'parent', 'older', 'Cannot manage stairs. No diagnosis is stored.']
-  ].forEach((m) => run(
-    `INSERT INTO household_members (application_id, relationship, age_band, notes_restricted) VALUES (?, ?, ?, ?)`, m
-  ));
-
-  run(`INSERT INTO assessments (application_id, officer_id, affordability, suitability, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    [aid['IH-APP-2026-1042'], uid['kofi@ihpms.demo'], 'within_budget',
-      'Three bedrooms, ground floor and step-free access.',
-      'Displacement followed flooding in Tamale. The budget fits a subsidised three-bedroom home at or under GHS 1,500. Adenta Family House is a candidate for the officer to consider. This note is advice, not a decision.',
-      '2026-11-26T14:20:00.000Z']);
-  run(`INSERT INTO assessments (application_id, officer_id, affordability, suitability, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    [aid['IH-APP-2026-1033'], uid['kofi@ihpms.demo'], 'within_budget',
-      'Two bedrooms, secure compound, space for children.',
-      'Single income covers the subsidised rent band in Accra. Dansoman Courtyard is a possible fit if the household accepts the location.',
-      '2026-11-20T10:00:00.000Z']);
-  run(`INSERT INTO assessments (application_id, officer_id, affordability, suitability, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    [aid['IH-APP-2026-0970'], uid['wanjiku@ihpms.demo'], 'stretched',
-      'Two or three bedrooms in Nairobi under KES 40,000.',
-      'Embakasi is inside the budget if the household accepts a sponsored unit. Kilimani is above budget. The officer should talk this through before any offer.',
-      '2026-12-03T09:40:00.000Z']);
-  run(`INSERT INTO assessments (application_id, officer_id, affordability, suitability, summary, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    [aid['IH-APP-2026-0991'], uid['kofi@ihpms.demo'], 'above_budget',
-      'Three bedrooms in Accra.',
-      'The stated budget does not reach any current three-bedroom home. Decline is recommended only as a human decision, with a referral.',
-      '2026-10-18T12:00:00.000Z']);
-
-  run(`INSERT INTO displacement_cases (reference, application_id, branch_id, officer_id, reason, previous_location, current_situation, immediate_needs, stage, next_follow_up, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
-    'IH-CASE-2026-014', aid['IH-APP-2026-1042'], branchId['Accra Central'], uid['kofi@ihpms.demo'],
-    'Flooding', 'Tamale', 'Sharing two rooms with relatives in Madina',
-    'Ground-floor family home, school place, a few weeks of stability',
-    'temporary', '2026-12-12', 'Follow up before the weekend. Do not share the child note outside the housing and social-support team.',
-    '2026-11-18T09:20:00.000Z', stamp
-  ]);
-  run(`INSERT INTO displacement_cases (reference, application_id, branch_id, officer_id, reason, previous_location, current_situation, immediate_needs, stage, next_follow_up, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
-    'IH-CASE-2026-021', aid['IH-APP-2026-1102'], branchId['Accra Central'], uid['adwoa@ihpms.demo'],
-    'Flooding and eviction from a damaged room', 'Accra, Old Fadama', 'With a neighbour for a few nights',
-    'Any safe family home this week',
-    'intake', '2026-12-10', 'Emergency intake. A person still has to review the application before any offer.',
-    '2026-12-09T07:30:00.000Z', stamp
-  ]);
-
-  run(`INSERT INTO application_messages (application_id, author_id, author_name, author_role, body, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    [aid['IH-APP-2026-1042'], uid['kofi@ihpms.demo'], 'Kofi Asante', 'housing_officer',
-      'We have your application. A housing officer is comparing it with ground-floor homes in Accra. You do not need to send medical records.',
-      '2026-11-19T08:00:00.000Z']);
-  run(`INSERT INTO application_messages (application_id, author_id, author_name, author_role, body, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    [aid['IH-APP-2026-1019'], uid['adwoa@ihpms.demo'], 'Adwoa Frimpong', 'social_support',
-      'Please tell us, in your own words, which parts of the home need to be step-free. You do not need to share a diagnosis.',
-      '2026-12-01T09:05:00.000Z']);
-
-  run(`INSERT INTO allocations (application_id, property_id, officer_id, status, notes, offered_at, responded_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [aid['IH-APP-2026-1088'], pid['IH-ACC-041'], uid['kofi@ihpms.demo'], 'offered',
-      'Short stay at Osu from 5 January 2026, subject to acceptance and the signed agreement.',
-      '2026-12-06T11:05:00.000Z', null]);
-  run(`INSERT INTO allocations (application_id, property_id, officer_id, status, notes, offered_at, responded_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [aid['IH-APP-2025-2210'], pid['IH-ACC-008'], uid['kofi@ihpms.demo'], 'completed',
-      'Accepted and moved in.', '2026-02-21T10:00:00.000Z', '2026-02-22T09:00:00.000Z']);
 
   const tenantSpecs = [
-    ['abena.mensah@ihpms.demo', 'IH-APP-2025-2210', 'Accra Central', 2, 'Yaw Mensah', '+233 24 400 1100', '2026-03-01'],
+    ['abena.mensah@ihpms.demo', null, 'Accra Central', 2, 'Yaw Mensah', '+233 24 400 1100', '2026-03-01'],
     ['grace.addo@ihpms.demo', null, 'Accra Central', 4, 'Mary Addo', '+233 24 400 1180', '2026-06-01'],
     ['joseph.owusu@ihpms.demo', null, 'Kumasi', 3, 'Akosua Owusu', '+233 24 400 1190', '2026-01-15'],
     ['david.kamau@ihpms.demo', null, 'Nairobi', 2, 'Ann Kamau', '+254 700 111 220', '2026-04-01'],
@@ -938,62 +803,7 @@ function seed() {
       'Approved grace until 20 December. The unpaid balance remains on the account and is not written off.',
       uid['joseph.owusu@ihpms.demo'], uid['ama@ihpms.demo'], '2026-12-04T10:00:00.000Z']);
 
-  [
-    ['contact', null, 'Selorm Agbeko', 'selorm@example.com', '+233 24 222 0188', 'Partnership question', 'Our clinic in Accra sometimes meets families who need a ground-floor home. Who should we speak with?', null, 'Accra Central', 'open', '2026-12-07T11:24:00.000Z'],
-    ['viewing', 'kojo.asante@ihpms.demo', 'Kojo Asante', 'kojo.asante@ihpms.demo', '+233 55 010 1950', 'Viewing request', 'Could I see Labone Court on Saturday morning?', 'IH-ACC-014', 'Accra Central', 'open', '2026-12-08T16:02:00.000Z'],
-    ['support', 'abena.mensah@ihpms.demo', 'Abena Mensah', 'abena.mensah@ihpms.demo', '+233 24 411 2200', 'Gate remote', 'The pedestrian gate remote stopped working. The painted room is fine.', null, 'Accra Central', 'replied', '2026-12-02T09:12:00.000Z']
-  ].forEach((e) => {
-    const id = Number(run(
-      `INSERT INTO enquiries (kind, user_id, name, email, phone, subject, message, property_id, branch_id, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [e[0], e[1] ? uid[e[1]] : null, e[2], e[3], e[4], e[5], e[6], e[7] ? pid[e[7]] : null, branchId[e[8]], e[9], e[10]]
-    ).lastInsertRowid);
-    if (e[5] === 'Gate remote') {
-      run(`UPDATE enquiries SET reply = ?, replied_by = ?, status = 'replied' WHERE id = ?`,
-        ['We have logged a replacement remote with the Cantonments security desk. It will be at the gate from Thursday.', uid['efua@ihpms.demo'], id]);
-    }
-  });
-
-  const notes = [
-    ['kofi@ihpms.demo', 'New emergency application', 'Mariam Idrisu submitted an emergency application this morning. A person still needs to review it.', 'application', '#/applications'],
-    ['kofi@ihpms.demo', 'Follow-up due', 'Fatima Diallo’s displacement case is due for a follow-up on 12 December.', 'case', '#/cases'],
-    ['adwoa@ihpms.demo', 'Waiting on Lydia', 'Lydia Nyarko has been asked for a plain-language access note. No diagnosis is required.', 'application', '#/applications'],
-    ['yaw@ihpms.demo', 'Expense waiting', 'Akua submitted a GHS 6,100 pipe replacement at East Legon for approval.', 'finance', '#/finance'],
-    ['yaw@ihpms.demo', 'Part payment', 'Grace Addo paid part of the December rent and asked for an instalment plan.', 'payment', '#/payments'],
-    ['akua@ihpms.demo', 'Work in progress', 'East Legon plumbing is still open. A second visit is booked for 10 December.', 'maintenance', '#/maintenance'],
-    ['ama@ihpms.demo', 'Lease ending', 'Joseph Owusu’s Kumasi lease ends on 31 December.', 'lease', '#/leases'],
-    ['kwame@ihpms.demo', 'Monthly close', 'December rent is still arriving. Arrears are visible by branch and currency.', 'report', '#/reports'],
-    ['abena.mensah@ihpms.demo', 'December receipt', 'Your December rent is recorded. The receipt is in Payments.', 'payment', '#/payments'],
-    ['grace.addo@ihpms.demo', 'Balance remaining', 'December still has a balance. Your instalment request is with finance.', 'payment', '#/payments'],
-    ['fatima.diallo@ihpms.demo', 'Assessment recorded', 'A housing officer has assessed your application. No offer has been made yet.', 'application', '#/applications'],
-    ['ibrahim.sule@ihpms.demo', 'Home offer', 'Osu Short Stay has been offered. You can accept or decline it in your application.', 'application', '#/applications'],
-    ['nana.adjei@ihpms.demo', 'November statement', 'Your November owner statement is ready to download.', 'statement', '#/statements'],
-    ['efua@ihpms.demo', 'Viewing request', 'Kojo Asante asked to view Labone Court.', 'enquiry', '#/enquiries'],
-    ['helen.staff@ihpms.demo', 'Electrical fault', 'Brixton Walk-up is assigned and still open.', 'maintenance', '#/maintenance']
-  ];
-  notes.forEach((n, i) => run(
-    `INSERT INTO notifications (user_id, title, body, type, href, read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [uid[n[0]], n[1], n[2], n[3], n[4], i % 4 === 0 ? 1 : 0, `2026-12-0${8 + (i % 2)}T${String(8 + (i % 10)).padStart(2, '0')}:15:00.000Z`]
-  ));
-
-  const audits = [
-    ['kofi@ihpms.demo', 'application.assessment', 'application', aid['IH-APP-2026-1042'], 'Needs assessment recorded for Fatima Diallo. No decision was made by the system.', 'GH', '2026-11-26T14:20:00.000Z'],
-    ['ama@ihpms.demo', 'application.approve', 'application', aid['IH-APP-2026-1033'], 'Esi Boateng approved for the subsidised programme. A home has not been allocated yet.', 'GH', '2026-12-02T15:10:00.000Z'],
-    ['kofi@ihpms.demo', 'application.decline', 'application', aid['IH-APP-2026-0991'], 'Samuel Quaye declined after a human review. Budget did not meet a three-bedroom home.', 'GH', '2026-10-20T16:00:00.000Z'],
-    ['kofi@ihpms.demo', 'application.allocate', 'application', aid['IH-APP-2026-1088'], 'Offer issued for Osu Short Stay. Property reserved, not occupied.', 'GH', '2026-12-06T11:05:00.000Z'],
-    ['yaw@ihpms.demo', 'payment.record', 'invoice', null, 'December part-payment recorded for Grace Addo.', 'GH', '2026-12-08T14:12:00.000Z'],
-    ['ama@ihpms.demo', 'hardship.approve', 'lease', lid['IH-LSE-2026-006'], 'Grace period approved for Joseph Owusu. Balance remains visible.', 'GH', '2026-12-04T10:00:00.000Z'],
-    ['efua@ihpms.demo', 'inspection.record', 'property', pid['IH-ACC-014'], 'Labone Court access features verified on site.', 'GH', '2026-08-14T15:00:00.000Z']
-  ];
-  audits.forEach((a) => run(
-    `INSERT INTO audit_logs (actor_id, action, entity, entity_id, detail, country_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [uid[a[0]], a[1], a[2], a[3], a[4], countryId[a[5]], a[6]]
-  ));
-
-  run(`INSERT INTO consent_records (user_id, email, purpose, granted, created_at) VALUES (?, ?, ?, 1, ?)`,
-    [uid['fatima.diallo@ihpms.demo'], 'fatima.diallo@ihpms.demo', 'Use household details to arrange suitable accommodation, limited to staff with that role.', '2026-11-18T09:12:00.000Z']);
-  run(`INSERT INTO consent_records (user_id, email, purpose, granted, created_at) VALUES (?, ?, ?, 1, ?)`,
-    [uid['esi.boateng@ihpms.demo'], 'esi.boateng@ihpms.demo', 'Use household details to arrange suitable accommodation, limited to staff with that role.', '2026-11-02T11:00:00.000Z']);
+  // Enquiries, notifications, audit logs, and consent records start clean (no mock data).
 }
 
 function columnNames(table) {
@@ -1390,33 +1200,7 @@ function migrate() {
       run('INSERT INTO property_transit (property_id, mode, name, distance_m, note) VALUES (?, ?, ?, ?, ?)', [home.id, ...link]);
     });
   }
-  if (!get('SELECT id FROM transport_jobs LIMIT 1')) {
-    const accra = get("SELECT id FROM branches WHERE name = 'Accra Central'");
-    const stamp = '2026-12-09T09:00:00.000Z';
-    if (accra) {
-      run(
-        `INSERT INTO transport_jobs (reference, type, status, branch_id, requester_name, requester_email, pickup, dropoff, details, window_text, urgency, currency, charge_to, created_at, updated_at)
-         VALUES ('IH-TRN-1001', 'move_in', 'quote_requested', ?, 'Grace Addo', 'grace.addo@ihpms.demo', 'Tema Community 25', 'A new branch home', 'Household move for a tenant. Cost can be charged to the tenant or covered by a programme.', 'Weekday morning', 'medium', 'GHS', 'tenant', ?, ?)`,
-        [accra.id, stamp, stamp]
-      );
-    }
-  }
-  if (!get("SELECT id FROM transport_jobs WHERE reference = 'MRL-TRN-2026-01'")) {
-    const stamp = '2026-12-10T09:00:00.000Z';
-    const jid = Number(run(
-      `INSERT INTO transport_jobs (reference, type, status, branch_id, requester_name, requester_email, requester_phone, pickup, dropoff, details, window_text, urgency, fleet, provider, driver_name, vehicle, quoted_amount, currency, charge_to, scheduled_for, created_at, updated_at)
-       VALUES ('MRL-TRN-2026-01', 'logistics', 'in_transit', ?, 'Midwest Medical Supply Co.', 'dispatch@midwestmed.example', '+1 (317) 555-0148', 'Whitestown, IN (Logistics Park)', 'Chicago, IL (West Loop Hub)', '4 pallets of temperature-safe clinic equipment — direct dedicated Sprinter van run.', 'Same-day by 5:30 PM', 'high', 'company', 'Manrealestate and Logistics LLC', 'Marcus Cole', '2025 Mercedes Sprinter 3500 (#MRL-04)', 680, 'USD', 'customer', '2026-12-11 08:30 AM', ?, ?)`,
-      [branch.id, stamp, stamp]
-    ).lastInsertRowid);
-    [
-      ['quote_requested', 'Whitestown, IN', 'Urgent freight dispatch requested online.', 'Client Portal', '2026-12-10T09:00:00.000Z'],
-      ['quoted', 'Whitestown Dispatch Desk', 'Direct dedicated van quoted at $680 USD.', 'System Administrator', '2026-12-10T09:20:00.000Z'],
-      ['assigned', 'Whitestown, IN Yard', 'Assigned driver Marcus Cole · Sprinter #MRL-04.', 'System Administrator', '2026-12-10T10:05:00.000Z'],
-      ['in_transit', 'I-65 Northbound · Lafayette, IN', 'Loaded & departed Whitestown dock on schedule. ETA 4:45 PM.', 'Marcus Cole', '2026-12-11T08:45:00.000Z']
-    ].forEach((ev) => {
-      run('INSERT INTO transport_events (job_id, status, location, note, actor_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', [jid, ...ev]);
-    });
-  }
+  // Transport jobs start clean — no seeded mock shipments or checkpoints.
   db.exec(`
     CREATE TABLE IF NOT EXISTS communication_logs (
       id INTEGER PRIMARY KEY,
@@ -1542,6 +1326,24 @@ function migrate() {
         [category, name, body, JSON.stringify(placeholders), nowStamp, nowStamp]
       );
     });
+  }
+
+  // One-time idempotent cleanup of legacy mock operational records
+  if (!get("SELECT value FROM settings WHERE key = 'mock_ops_cleaned_v1'")) {
+    run('DELETE FROM transport_events');
+    run('DELETE FROM transport_invoices');
+    run('DELETE FROM transport_jobs');
+    run('DELETE FROM displacement_cases');
+    run('DELETE FROM household_members');
+    run('DELETE FROM assessments');
+    run('DELETE FROM application_messages');
+    run('DELETE FROM allocations');
+    run('UPDATE tenants SET application_id = NULL WHERE application_id IS NOT NULL');
+    run('DELETE FROM applications');
+    run('DELETE FROM enquiries');
+    run('DELETE FROM notifications');
+    run('DELETE FROM communication_logs');
+    run("INSERT OR REPLACE INTO settings (key, value) VALUES ('mock_ops_cleaned_v1', 'true')");
   }
 }
 

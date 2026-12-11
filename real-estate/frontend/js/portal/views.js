@@ -259,30 +259,40 @@ export async function overview(root, ctx) {
   root.querySelector('#quick-prop').onclick = () => propertyForm(ctx, null, () => overview(root, ctx));
   root.querySelector('#quick-job').onclick = () => transportForm(ctx, () => overview(root, ctx));
 
-  chart(root.querySelector('#cat-chart'), {
-    type: 'doughnut',
-    data: {
-      labels: (data.requestsByCategory || []).map((r) => labelize(r.category)),
-      datasets: [{ data: (data.requestsByCategory || []).map((r) => r.count), backgroundColor: [cssVar('--chart-2'), cssVar('--chart-1'), cssVar('--chart-3'), cssVar('--chart-4'), '#0ea5e9', '#ec4899'] }]
-    },
-    options: { plugins: { legend: { position: 'bottom', labels: { color: cssVar('--ink-soft'), boxWidth: 10, usePointStyle: true } } }, maintainAspectRatio: false }
-  });
+  const catData = data.requestsByCategory || [];
+  if (catData.length) {
+    chart(root.querySelector('#cat-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: catData.map((r) => labelize(r.category)),
+        datasets: [{ data: catData.map((r) => r.count), backgroundColor: [cssVar('--chart-1'), cssVar('--chart-2'), cssVar('--chart-4'), '#22c55e', '#059669', '#86efac'] }]
+      },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: cssVar('--ink-soft'), boxWidth: 10, usePointStyle: true } } }, maintainAspectRatio: false }
+    });
+  } else {
+    root.querySelector('#cat-chart').parentElement.innerHTML = '<div class="empty" style="padding:48px 16px"><p class="hint">No housing requests yet. New requests submitted on the website will appear here in real time.</p></div>';
+  }
 
-  chart(root.querySelector('#log-chart'), {
-    type: 'bar',
-    data: {
-      labels: (data.logisticsByStatus || []).map((r) => labelize(r.status)),
-      datasets: [{ label: 'Shipments', data: (data.logisticsByStatus || []).map((r) => r.count), backgroundColor: cssVar('--chart-1'), borderRadius: 10 }]
-    },
-    options: {
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: cssVar('--ink-soft') } },
-        y: { beginAtZero: true, ticks: { stepSize: 1, color: cssVar('--ink-soft') }, grid: { color: cssVar('--line') } }
+  const logData = data.logisticsByStatus || [];
+  if (logData.length) {
+    chart(root.querySelector('#log-chart'), {
+      type: 'bar',
+      data: {
+        labels: logData.map((r) => labelize(r.status)),
+        datasets: [{ label: 'Shipments', data: logData.map((r) => r.count), backgroundColor: cssVar('--chart-1'), borderRadius: 10 }]
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: cssVar('--ink-soft') } },
+          y: { beginAtZero: true, ticks: { stepSize: 1, color: cssVar('--ink-soft') }, grid: { color: cssVar('--line') } }
+        }
       }
-    }
-  });
+    });
+  } else {
+    root.querySelector('#log-chart').parentElement.innerHTML = '<div class="empty" style="padding:48px 16px"><p class="hint">No freight or transport shipments yet. Log a job or wait for client quote requests.</p></div>';
+  }
 }
 
 /* ==================== 2. WEBSITE CONTENT & HERO SLIDER CMS ==================== */
@@ -1035,9 +1045,9 @@ function mountLiveFleetMap(container, job, vp, latestLocation) {
     attribution: '&copy; OpenStreetMap &copy; CARTO'
   }).addTo(map);
 
-  // Completed leg (solid emerald-blue) & remaining leg (dashed blue)
+  // Completed leg (solid forest green) & remaining leg (dashed emerald)
   L.polyline([origin, currentPos], { color: '#15803d', weight: 4, opacity: 0.95 }).addTo(map);
-  L.polyline([currentPos, dest], { color: '#0ea5e9', weight: 3.5, dashArray: '8 8', opacity: 0.78 }).addTo(map);
+  L.polyline([currentPos, dest], { color: '#10b981', weight: 3.5, dashArray: '8 8', opacity: 0.78 }).addTo(map);
 
   const originIcon = L.divIcon({ className: '', html: '<div class="leaflet-end-dot" title="Origin Pickup"></div>', iconSize: [13, 13], iconAnchor: [6, 6] });
   const destIcon = L.divIcon({ className: '', html: '<div class="leaflet-end-dot dest" title="Destination"></div>', iconSize: [13, 13], iconAnchor: [6, 6] });
@@ -1113,13 +1123,29 @@ export async function transport(root, ctx, id) {
 
   const render = () => {
     clearCharts();
-    const job = activeJob || {
-      id: 1, reference: 'MRL-FLEET-01', requesterName: 'Manrealestate Dispatch',
-      pickup: 'Whitestown, IN', dropoff: 'Indianapolis, IN', status: 'in_transit',
-      urgency: 'high', vehicle: 'Utility Sprinter Cab', driverName: 'Marcus Cole',
-      windowText: 'Same-Day Express', details: 'Standby expedited fleet vehicle ready for immediate dispatch.',
-      events: []
-    };
+    if (!jobs.length || !activeJob) {
+      root.innerHTML = `
+        <div class="fleet-toolbar">
+          <div>
+            <div class="crumbs">Monitoring / Transport &amp; Dispatch</div>
+            <h1 style="margin:0;font-size:clamp(22px,2.2vw,30px)">Transport &amp; Fleet Monitoring</h1>
+          </div>
+          <div class="fleet-switcher">
+            <button class="btn btn-primary btn-sm" id="new-job" type="button">+ Log Freight Job</button>
+          </div>
+        </div>
+        <div class="card empty" style="padding:56px 24px">
+          <div class="kpi-ico green" style="margin:0 auto 14px;width:54px;height:54px"><i data-lucide="truck"></i></div>
+          <h3 style="margin:0 0 8px">No active transport or freight jobs yet</h3>
+          <p class="hint" style="max-width:480px;margin:0 auto 20px">Client transport requests submitted from the public website and manually logged freight dispatches will appear here with live route tracking and checkpoints.</p>
+          <button class="btn btn-primary" id="new-job-empty" type="button">+ Log Freight Job</button>
+        </div>`;
+      root.querySelector('#new-job').onclick = () => transportForm(ctx, () => transport(root, ctx));
+      root.querySelector('#new-job-empty').onclick = () => transportForm(ctx, () => transport(root, ctx));
+      paintIcons();
+      return;
+    }
+    const job = activeJob;
     const vp = vehicleProfileForJob(job, jobs.findIndex((j) => j.id === job.id));
     const d = digits(job.requesterPhone);
     const latestEv = (job.events || [])[0];
@@ -1167,7 +1193,7 @@ export async function transport(root, ctx, id) {
           </div>
 
           <div class="ring-gauges">
-            ${ringSvg(vp.fuel, '#ea580c', `${vp.fuel}%`, 'Fuel')}
+            ${ringSvg(vp.fuel, '#16a34a', `${vp.fuel}%`, 'Fuel')}
             ${ringSvg(vp.pct || 42, '#15803d', `${vp.rangeMi} mi`, 'Range')}
             ${ringSvg(vp.brakeHealth, vp.brakeHealth < 50 ? '#dc2626' : '#10b981', `${vp.brakeHealth}%`, 'Health')}
           </div>
@@ -1291,7 +1317,7 @@ export async function transport(root, ctx, id) {
                     <defs>
                       <linearGradient id="svcGrad" x1="0" y1="0" x2="1" y2="1">
                         <stop offset="0%" stop-color="#15803d"/>
-                        <stop offset="100%" stop-color="#06b6d4"/>
+                        <stop offset="100%" stop-color="#34d399"/>
                       </linearGradient>
                     </defs>
                     <circle cx="56" cy="56" r="42" fill="none" stroke="var(--bg-sunken)" stroke-width="14"/>
@@ -1426,7 +1452,7 @@ export async function transport(root, ctx, id) {
       ${activeSubTab === 'sensors' ? `
         <div class="layout-3">
           ${[
-            ['Fuel Tank Level', `${vp.fuel}%`, vp.fuel, 'var(--copper)'],
+            ['Fuel Tank Level', `${vp.fuel}%`, vp.fuel, 'var(--brand)'],
             ['Route Completion', `${vp.pct}%`, vp.pct, 'var(--brand)'],
             ['Brake Fluid & Health', `${vp.brakeHealth}%`, vp.brakeHealth, 'var(--emerald)'],
             ['Battery Voltage', '14.1 V', 92, 'var(--emerald)'],
@@ -2246,22 +2272,128 @@ export async function settings(root, ctx) {
 }
 
 /* ==================== 10. NOTIFICATIONS, AUDIT, ADMIN PROFILE & AVATAR ==================== */
-export async function notifications(root, ctx) {
+export async function notifications(root, ctx, selectedId) {
   const data = await api('/api/notifications');
-  root.innerHTML = head('Notifications', `${data.unread || 0} unread notification${data.unread === 1 ? '' : 's'}`, '<button class="btn btn-line" id="read">Mark all read</button>')
-    + `<div class="card panel queue-list">${(data.data || []).map((n) => `
-      <a class="queue-item" href="${esc(n.href || '#/overview')}">
-        <div>
-          <strong>${esc(n.title)} ${n.read ? '' : '<span class="badge b-info" style="margin-left:6px">New</span>'}</strong>
-          <small>${esc(n.body)}</small>
-        </div>
-        <span class="hint">${when(n.createdAt)}</span>
-      </a>`).join('') || '<p class="hint">You are all caught up.</p>'}</div>`;
-  root.querySelector('#read').onclick = async () => {
-    await api('/api/notifications/read', { method: 'POST', body: {} });
+  let items = (data.data || []).map((n) => ({ ...n, read: Boolean(n.read) }));
+  let activeId = selectedId ? Number(selectedId) : null;
+  if (activeId && !items.some((n) => n.id === activeId)) activeId = null;
+
+  const markSingleRead = async (item) => {
+    if (!item || item.read) return;
+    item.read = true;
+    await api('/api/notifications/read', { method: 'POST', body: { ids: [item.id] } }).catch(() => {});
     ctx.refreshUnread?.();
-    notifications(root, ctx);
   };
+
+  if (activeId) {
+    const initial = items.find((n) => n.id === activeId);
+    if (initial && !initial.read) {
+      await markSingleRead(initial);
+    }
+  }
+
+  const draw = () => {
+    const unreadCount = items.filter((n) => !n.read).length;
+    const selected = activeId ? items.find((n) => n.id === activeId) : null;
+    const hasSectionLink = selected && selected.href && selected.href !== '#/overview' && selected.href !== '#/notifications';
+
+    root.innerHTML = head(
+      'Notifications',
+      `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`,
+      items.length ? '<button class="btn btn-line" id="read" type="button">Mark all read</button>' : ''
+    ) + (items.length ? `
+      <div class="notif-layout">
+        <div class="card panel notif-list-card">
+          <div class="panel-head" style="margin-bottom:12px">
+            <h3>All Notifications (${items.length})</h3>
+            ${unreadCount ? `<span class="badge b-ok">${unreadCount} new</span>` : '<span class="hint">All read</span>'}
+          </div>
+          <div class="queue-list" id="notif-items-list">
+            ${items.map((n) => `
+              <button type="button" class="notif-list-item ${n.read ? '' : 'unread'} ${activeId === n.id ? 'active' : ''}" data-open-notif="${n.id}">
+                <span class="notif-dot"></span>
+                <div class="notif-list-body">
+                  <div class="notif-list-top">
+                    <strong>${esc(n.title)}</strong>
+                    ${n.read ? '' : '<span class="badge b-ok">New</span>'}
+                  </div>
+                  <small>${esc(n.body)}</small>
+                  <span class="notif-time">${when(n.createdAt)}</span>
+                </div>
+              </button>`).join('')}
+          </div>
+        </div>
+
+        <div class="card panel notif-detail-card" id="notif-detail-panel">
+          ${selected ? `
+            <div class="notif-detail-head">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <span class="badge b-info">${esc(labelize(selected.type || 'notification'))}</span>
+                  <span class="badge ${selected.read ? '' : 'b-ok'}">${selected.read ? 'Read' : 'New'}</span>
+                  <span class="hint">${when(selected.createdAt)}</span>
+                </div>
+                <h2 style="margin:0;font-size:21px;line-height:1.25">${esc(selected.title)}</h2>
+              </div>
+              <button class="icon-btn" id="notif-close-detail" type="button" title="Close notification" aria-label="Close notification">
+                <i data-lucide="x" style="width:17px;height:17px"></i>
+              </button>
+            </div>
+            <div class="notif-detail-body">${esc(selected.body)}</div>
+            <div class="notif-detail-foot">
+              ${hasSectionLink ? `<a class="btn btn-primary btn-sm" href="${esc(selected.href)}">Open Related Section →</a>` : '<span class="hint">Notification marked as read.</span>'}
+              <button class="btn btn-line btn-sm" id="notif-back-list" type="button">Close</button>
+            </div>
+          ` : `
+            <div class="notif-empty">
+              <div class="kpi-ico green" style="margin:0 auto 12px"><i data-lucide="bell"></i></div>
+              <h3 style="margin:0 0 6px">Select a notification</h3>
+              <p class="hint">Click any notification on the left to read its full message and details.</p>
+            </div>
+          `}
+        </div>
+      </div>` : `
+      <div class="card empty" style="padding:52px 24px">
+        <div class="kpi-ico green" style="margin:0 auto 12px"><i data-lucide="bell"></i></div>
+        <h3 style="margin:0 0 6px">You are all caught up</h3>
+        <p class="hint">New housing requests, enquiries, transport quotes, and sign-in alerts will appear here.</p>
+      </div>`);
+
+    const readAllBtn = root.querySelector('#read');
+    if (readAllBtn) {
+      readAllBtn.onclick = async () => {
+        await api('/api/notifications/read', { method: 'POST', body: {} });
+        items = items.map((n) => ({ ...n, read: true }));
+        ctx.refreshUnread?.();
+        draw();
+        ctx.toast('All notifications marked read.');
+      };
+    }
+
+    root.querySelectorAll('[data-open-notif]').forEach((btn) => {
+      btn.onclick = async () => {
+        const nid = Number(btn.dataset.openNotif);
+        activeId = nid;
+        const found = items.find((n) => n.id === nid);
+        try { history.replaceState(null, '', `#/notifications/${nid}`); } catch { /* noop */ }
+        if (found && !found.read) {
+          await markSingleRead(found);
+        }
+        draw();
+      };
+    });
+
+    const closeDetail = () => {
+      activeId = null;
+      try { history.replaceState(null, '', '#/notifications'); } catch { /* noop */ }
+      draw();
+    };
+    root.querySelector('#notif-close-detail')?.addEventListener('click', closeDetail);
+    root.querySelector('#notif-back-list')?.addEventListener('click', closeDetail);
+    paintIcons();
+  };
+
+  draw();
 }
 
 export async function audit(root) {

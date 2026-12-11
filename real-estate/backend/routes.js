@@ -928,7 +928,7 @@ function mount(app) {
     const loginAgent = String(req.headers['user-agent'] || 'Unknown device').slice(0, 220);
 
     audit(user.id, 'auth.login', 'user', user.id, `System Administrator signed in from ${loginIp} (${loginPlace}).`);
-    notify(user.id, 'Admin Dashboard Sign-In', `Signed in as ${user.email} from ${loginIp} (${loginPlace}).`, 'system', '#/overview');
+    notify(user.id, 'Admin Dashboard Sign-In', `Signed in as ${user.email} from ${loginIp} (${loginPlace}).`, 'system', '#/notifications');
 
     // Always notify official email on every admin login
     const emailCfg = getIntegrationConfig({ maskSecrets: false }).email;
