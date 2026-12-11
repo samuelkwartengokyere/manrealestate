@@ -1,34 +1,34 @@
 import { api } from '../api.js';
 import { getSiteMeta } from '../chrome.js';
-import { esc, homeCard } from '../format.js';
+import { esc, homeCard, optimizeImageUrl } from '../format.js';
 import { lang } from '../i18n.js';
 import { citiesForState, PRIORITY_US_STATES, US_STATES } from '../us-locations.js';
 
 const DEFAULT_HERO_SLIDES = [
   {
     id: 's1',
-    url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1800&q=85',
+    url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1280&q=75&fm=webp',
     title: 'Turnkey Furnished Family Homes',
     subtitle: 'Affordable & luxury move-in-ready residences across the United States',
     tag: 'Furnished Housing',
   },
   {
     id: 's2',
-    url: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1800&q=85',
+    url: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1280&q=75&fm=webp',
     title: 'Insurance & Corporate Housing',
     subtitle: 'Rapid placement for displaced families, insurers, and relocating teams',
     tag: 'US Placement',
   },
   {
     id: 's3',
-    url: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1800&q=85',
+    url: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1280&q=75&fm=webp',
     title: 'Expedited Business Transportation',
     subtitle: 'Dedicated vehicles and drivers ready whenever urgent US freight arises',
     tag: 'Rapid Freight',
   },
   {
     id: 's4',
-    url: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1800&q=85',
+    url: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1280&q=75&fm=webp',
     title: 'Executive Suites & Residences',
     subtitle: 'Curated modern interiors with utilities, Wi-Fi, and direct owner support',
     tag: 'Luxury Living',
@@ -59,9 +59,12 @@ function mountHeroSlider(rawSlides) {
   if (!container || !slides.length) return;
   let index = 0;
 
-  container.innerHTML = slides.map((s, i) => `
-    <div class="hero-slide ${i === 0 ? 'active' : ''}" style="background-image:url('${esc(s.url)}')"></div>
-  `).join('');
+  container.innerHTML = slides.map((s, i) => {
+    const bgUrl = optimizeImageUrl(s.url, 1280, 75);
+    return i === 0
+      ? `<div class="hero-slide active" style="background-image:url('${esc(bgUrl)}')" data-loaded="1"></div>`
+      : `<div class="hero-slide" data-bg="${esc(bgUrl)}"></div>`;
+  }).join('');
 
   if (dotsWrap) {
     dotsWrap.innerHTML = slides.map((_, i) => `
@@ -69,15 +72,28 @@ function mountHeroSlider(rawSlides) {
     `).join('');
   }
 
+  const ensureSlideLoaded = (idx) => {
+    const el = container.querySelectorAll('.hero-slide')[idx];
+    if (el && !el.dataset.loaded && el.dataset.bg) {
+      el.style.backgroundImage = `url('${el.dataset.bg.replaceAll("'", '')}')`;
+      el.dataset.loaded = '1';
+    }
+  };
+
   const go = (next) => {
     index = ((next % slides.length) + slides.length) % slides.length;
     const s = slides[index];
+    ensureSlideLoaded(index);
+    ensureSlideLoaded((index + 1) % slides.length);
     container.querySelectorAll('.hero-slide').forEach((el, i) => el.classList.toggle('active', i === index));
     dotsWrap?.querySelectorAll('.slider-dot').forEach((el, i) => el.classList.toggle('active', i === index));
     if (tagEl && s.tag) tagEl.textContent = s.tag;
     if (titleEl && s.title) titleEl.textContent = s.title;
     if (subEl && s.subtitle) subEl.textContent = s.subtitle;
-    if (previewPhoto && s.url) previewPhoto.style.backgroundImage = `url('${s.url.replaceAll("'", '')}')`;
+    if (previewPhoto && s.url) {
+      const cardUrl = optimizeImageUrl(s.url, 860, 75);
+      previewPhoto.style.backgroundImage = `url('${cardUrl.replaceAll("'", '')}')`;
+    }
     if (pTitle && s.title) pTitle.textContent = s.title;
     if (pSub && s.subtitle) pSub.textContent = s.subtitle;
     if (pTag && s.tag) pTag.textContent = s.tag;

@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS public.branches (
   city TEXT NOT NULL,                              -- e.g. 'Whitestown'
   address TEXT,                                    -- e.g. '5334 Maywood Dr, Whitestown, Indiana 46075'
   phone TEXT,                                      -- e.g. '+1 (484) 406-5788'
-  email TEXT                                       -- e.g. 'info@manrealestate.com'
+  email TEXT                                       -- e.g. 'manrealestate@manrealestateandlogisticsllc.com'
 );
 
 -- 3. SYSTEM SETTINGS (Company, Website CMS, Hero Slider, Social Links, Email, SMS, Supabase)
@@ -221,8 +221,10 @@ CREATE TABLE IF NOT EXISTS public.enquiries (
   client_type TEXT,
   recipient_type TEXT,                             -- 'owner' | 'organization'
   sms_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+  external_message_id TEXT,                        -- deduplicates synced GoDaddy IMAP inbox emails
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE public.enquiries ADD COLUMN IF NOT EXISTS external_message_id TEXT;
 
 -- 14. TRANSPORT & EXPEDITED LOGISTICS JOBS
 CREATE TABLE IF NOT EXISTS public.transport_jobs (
@@ -380,6 +382,7 @@ CREATE INDEX IF NOT EXISTS idx_properties_state_city ON public.properties (regio
 CREATE INDEX IF NOT EXISTS idx_properties_listing ON public.properties (listing_status, status, featured);
 CREATE INDEX IF NOT EXISTS idx_applications_status ON public.applications (status, urgency, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_enquiries_status ON public.enquiries (status, kind, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_enquiries_ext_msg ON public.enquiries (external_message_id);
 CREATE INDEX IF NOT EXISTS idx_transport_status ON public.transport_jobs (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_transport_events_job ON public.transport_events (job_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON public.notifications (user_id, read, created_at DESC);
@@ -395,3 +398,34 @@ INSERT INTO public.branches (country_id, name, city, address, phone, email)
 SELECT id, 'Whitestown', 'Whitestown', '5334 Maywood Dr, Whitestown, Indiana 46075', '+1 (484) 406-5788', 'manrealestate@manrealestateandlogisticsllc.com'
 FROM public.countries WHERE code = 'US'
 AND NOT EXISTS (SELECT 1 FROM public.branches WHERE name = 'Whitestown');
+
+UPDATE public.branches
+SET email = 'manrealestate@manrealestateandlogisticsllc.com'
+WHERE name = 'Whitestown';
+
+INSERT INTO public.settings (key, value) VALUES
+  ('org_name', 'Manrealestate and Logistics LLC'),
+  ('org_address', '5334 Maywood Dr, Whitestown, Indiana 46075'),
+  ('org_phone', '+1 (484) 406-5788'),
+  ('org_email', 'manrealestate@manrealestateandlogisticsllc.com'),
+  ('org_whatsapp', '+14844065788'),
+  ('email_from_name', 'Manrealestate and Logistics LLC'),
+  ('email_from_address', 'manrealestate@manrealestateandlogisticsllc.com'),
+  ('email_admin_to', 'manrealestate@manrealestateandlogisticsllc.com'),
+  ('email_reply_to', 'manrealestate@manrealestateandlogisticsllc.com'),
+  ('smtp_host', 'smtp.office365.com'),
+  ('smtp_port', '587'),
+  ('smtp_secure', 'false'),
+  ('smtp_user', 'manrealestate@manrealestateandlogisticsllc.com'),
+  ('imap_host', 'outlook.office365.com'),
+  ('imap_port', '993')
+ON CONFLICT (key) DO UPDATE SET
+  value = CASE
+    WHEN public.settings.value IN ('', 'info@manrealestate.com', 'admin@manrealestate.com', 'samfine@gmail.com', 'smtp.gmail.com')
+      OR (public.settings.key = 'smtp_port' AND public.settings.value = '465' AND EXISTS (
+        SELECT 1 FROM public.settings s2 WHERE s2.key = 'smtp_host' AND s2.value = 'smtp.office365.com'
+      ))
+    THEN EXCLUDED.value
+    ELSE public.settings.value
+  END,
+  updated_at = NOW();

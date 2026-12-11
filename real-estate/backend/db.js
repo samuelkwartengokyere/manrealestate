@@ -477,7 +477,7 @@ function seed() {
     ['GH', 'Kumasi', 'Kumasi', '8 Prempeh II Street, Kumasi', '+233 32 000 2100', 'kumasi@ihpms.demo'],
     ['KE', 'Nairobi', 'Nairobi', '42 Ngong Road, Nairobi', '+254 20 000 3100', 'nairobi@ihpms.demo'],
     ['GB', 'London', 'London', '18 Dalston Lane, London E8', '+44 20 7946 0990', 'london@ihpms.demo'],
-    ['US', 'Whitestown', 'Whitestown', '5334 Maywood Dr, Whitestown, Indiana 46075', '+1 (484) 406-5788', 'info@manrealestate.com']
+    ['US', 'Whitestown', 'Whitestown', '5334 Maywood Dr, Whitestown, Indiana 46075', '+1 (484) 406-5788', 'manrealestate@manrealestateandlogisticsllc.com']
   ];
   const branchId = {};
   branchRows.forEach((b) => {
@@ -504,7 +504,7 @@ function seed() {
     org_name: 'Manrealestate and Logistics LLC',
     org_address: '5334 Maywood Dr, Whitestown, Indiana 46075',
     org_phone: '+1 (484) 406-5788',
-    org_email: 'info@manrealestate.com',
+    org_email: 'manrealestate@manrealestateandlogisticsllc.com',
     org_whatsapp: '+14844065788',
     enquiry_auto_reply: 'Thank you for reaching out to Manrealestate and Logistics LLC. Our team has received your request and will get back to you shortly. Need urgent help? Call or text +1 (484) 406-5788.',
     registration_open: 'false',
@@ -1079,12 +1079,15 @@ function migrate() {
   ensureColumn('enquiries', 'client_type', 'client_type TEXT');
   ensureColumn('enquiries', 'recipient_type', 'recipient_type TEXT');
   ensureColumn('enquiries', 'sms_opt_in', 'sms_opt_in INTEGER NOT NULL DEFAULT 0');
+  ensureColumn('enquiries', 'external_message_id', 'external_message_id TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_enquiries_ext_msg ON enquiries(external_message_id)');
 
+  const officialEmail = 'manrealestate@manrealestateandlogisticsllc.com';
   const company = {
     org_name: 'Manrealestate and Logistics LLC',
     org_address: '5334 Maywood Dr, Whitestown, Indiana 46075',
     org_phone: '+1 (484) 406-5788',
-    org_email: 'info@manrealestate.com',
+    org_email: officialEmail,
     org_whatsapp: '+14844065788',
     enquiry_auto_reply: 'Thank you for reaching out to Manrealestate and Logistics LLC. Our team has received your request and will get back to you shortly. Need urgent help? Call or text +1 (484) 406-5788.',
     registration_open: 'false',
@@ -1116,7 +1119,6 @@ function migrate() {
     us = { id };
   }
   let branch = get("SELECT id FROM branches WHERE name = 'Whitestown'");
-  const officialEmail = 'manrealestate@manrealestateandlogisticsllc.com';
   if (!branch) {
     const id = Number(run(
       `INSERT INTO branches (country_id, name, city, address, phone, email) VALUES (?, 'Whitestown', 'Whitestown', ?, ?, ?)`,
@@ -1166,24 +1168,49 @@ function migrate() {
       [targetAdminEmail, targetAdminHash, branch.id, us.id, '2026-12-09T08:00:00.000Z']
     );
   }
-  // Sync env-provided Supabase & official email settings into SQLite settings when present
+  // Sync env-provided Supabase & official GoDaddy Business Email settings into SQLite settings when present
   const envDefaults = [
     ['supabase_url', process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || ''],
     ['supabase_anon_key', process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || ''],
     ['supabase_service_role_key', process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || ''],
     ['supabase_enabled', process.env.SUPABASE_ENABLED || ''],
     ['supabase_auto_sync', process.env.SUPABASE_AUTO_SYNC || ''],
+    ['email_from_name', process.env.EMAIL_FROM_NAME || 'Manrealestate and Logistics LLC'],
     ['email_from_address', process.env.EMAIL_FROM_ADDRESS || officialEmail],
     ['email_reply_to', process.env.EMAIL_REPLY_TO || officialEmail],
     ['email_admin_to', process.env.EMAIL_ADMIN_TO || officialEmail],
+    ['smtp_host', process.env.SMTP_HOST || 'smtp.office365.com'],
+    ['smtp_port', process.env.SMTP_PORT || '587'],
+    ['smtp_secure', process.env.SMTP_SECURE || 'false'],
+    ['smtp_user', process.env.SMTP_USER || officialEmail],
+    ['smtp_pass', process.env.SMTP_PASS || ''],
+    ['imap_host', process.env.IMAP_HOST || 'outlook.office365.com'],
+    ['imap_port', process.env.IMAP_PORT || '993'],
+    ['imap_user', process.env.IMAP_USER || process.env.SMTP_USER || officialEmail],
+    ['imap_pass', process.env.IMAP_PASS || ''],
+    ['email_enabled', process.env.EMAIL_ENABLED || (process.env.SMTP_PASS ? 'true' : '')],
   ];
   envDefaults.forEach(([k, v]) => {
     if (!v) return;
     const cur = get('SELECT value FROM settings WHERE key = ?', [k]);
-    if (!cur || !cur.value) {
+    if (!cur || !cur.value || cur.value === 'info@manrealestate.com' || (k === 'smtp_host' && cur.value === 'smtp.gmail.com')) {
       run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [k, v]);
     }
   });
+  // Ensure any previously seeded legacy email addresses are upgraded to the official GoDaddy email
+  ['org_email', 'email_from_address', 'email_reply_to', 'email_admin_to', 'smtp_user', 'imap_user'].forEach((k) => {
+    run(
+      "UPDATE settings SET value = ? WHERE key = ? AND (value = '' OR value = 'info@manrealestate.com' OR value = 'admin@manrealestate.com' OR value = 'samfine@gmail.com')",
+      [officialEmail, k]
+    );
+  });
+  // Align GoDaddy Microsoft 365 SMTP port to 587 (STARTTLS) when migrated from legacy 465 default
+  const curSmtpHost = get("SELECT value FROM settings WHERE key = 'smtp_host'")?.value;
+  const curSmtpPort = get("SELECT value FROM settings WHERE key = 'smtp_port'")?.value;
+  if (curSmtpHost === 'smtp.office365.com' && curSmtpPort === '465') {
+    run("UPDATE settings SET value = '587' WHERE key = 'smtp_port'");
+    run("UPDATE settings SET value = 'false' WHERE key = 'smtp_secure'");
+  }
   if (!get("SELECT id FROM users WHERE email = 'jordan.hale@ihpms.demo'")) {
     run(
       `INSERT INTO users (email, password_hash, full_name, phone, role, branch_id, country_id, status, created_at)

@@ -1,10 +1,11 @@
 import { api, toast } from '../api.js';
+import { getSiteMeta } from '../chrome.js';
 import { esc } from '../format.js';
 
 const steps = ['1. Who & Urgency', '2. Contact Info', '3. Housing Needs'];
 
 export async function init() {
-  const meta = await api('/api/public/meta');
+  const meta = (await getSiteMeta()) || { countries: [] };
   const query = new URLSearchParams(location.search);
   const form = document.querySelector('#apply');
   const wrap = document.querySelector('#apply-wrap');

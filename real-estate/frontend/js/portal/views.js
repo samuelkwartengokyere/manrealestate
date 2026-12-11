@@ -1641,8 +1641,9 @@ function transportForm(ctx, done) {
 /* ==================== 7. ENQUIRIES & OWNER MESSAGES ==================== */
 export async function enquiries(root, ctx) {
   await listing(root, {
-    title: 'Enquiries & Owner Messages',
-    lede: 'Every website contact, callback request, property enquiry, and direct message sent to property owners.',
+    title: 'Enquiries, Emails & Messages',
+    lede: 'Every website contact, callback request, property enquiry, direct owner message, and email synced from manrealestate@manrealestateandlogisticsllc.com.',
+    action: '<button class="btn btn-primary" id="sync-inbox-btn" type="button">Sync GoDaddy Inbox</button>',
     path: '/api/enquiries',
     search: 'Sender name, email, or message…',
     statuses: ['open', 'replied', 'closed'],
@@ -1684,13 +1685,30 @@ export async function enquiries(root, ctx) {
     ],
     map: (r) => r,
     bind: (node, reload) => {
+      const syncBtn = node.querySelector('#sync-inbox-btn');
+      if (syncBtn) {
+        syncBtn.onclick = async () => {
+          syncBtn.disabled = true;
+          syncBtn.textContent = 'Syncing Inbox…';
+          try {
+            const res = await api('/api/admin/integrations/sync-inbox', { method: 'POST' });
+            ctx.toast(res.message || 'Inbox synced.');
+            reload();
+          } catch (err) {
+            ctx.toast(err.message);
+          } finally {
+            syncBtn.disabled = false;
+            syncBtn.textContent = 'Sync GoDaddy Inbox';
+          }
+        };
+      }
       node.querySelectorAll('[data-reply]').forEach((b) => {
         b.onclick = () => openDrawer({
-          title: 'Log Admin Reply', submitLabel: 'Save Reply',
-          body: '<label class="field"><span>Reply / follow-up note</span><textarea name="reply" required></textarea></label>',
+          title: 'Send & Log Admin Reply', submitLabel: 'Send Reply',
+          body: '<p class="hint" style="margin:0 0 8px">Saves your reply on the dashboard and emails the client from <strong>manrealestate@manrealestateandlogisticsllc.com</strong> when outbound email is active.</p><label class="field"><span>Reply message</span><textarea name="reply" required></textarea></label>',
           onSubmit: async (d) => {
-            await api(`/api/enquiries/${b.dataset.reply}/reply`, { method: 'POST', body: Object.fromEntries(d) });
-            ctx.toast('Reply logged.');
+            const res = await api(`/api/enquiries/${b.dataset.reply}/reply`, { method: 'POST', body: Object.fromEntries(d) });
+            ctx.toast(res.emailSent ? 'Reply emailed from manrealestate@manrealestateandlogisticsllc.com and logged!' : 'Reply logged on the dashboard.');
             reload();
           }
         });
@@ -1842,20 +1860,25 @@ export async function settings(root, ctx) {
           <form id="cfg-email" class="card panel" style="display:grid;gap:14px">
             <div class="panel-head" style="margin-bottom:0">
               <div>
-                <h3>Outbound &amp; Inbound Email Setup</h3>
-                <p class="hint">Send automatic alerts &amp; client confirmations via SMTP (Gmail / Outlook / Custom), Resend, or SendGrid, and receive incoming emails into Enquiries.</p>
+                <h3>GoDaddy Business Email (Send &amp; Receive)</h3>
+                <p class="hint">Routes all website alerts &amp; client confirmations through <strong>manrealestate@manrealestateandlogisticsllc.com</strong> and syncs incoming mailbox messages to your Admin Dashboard.</p>
               </div>
               <span class="badge ${em.enabled ? 'b-ok' : 'b-warn'}">${em.enabled ? 'Active' : 'Paused'}</span>
             </div>
 
+            <div class="row-actions" style="gap:8px">
+              <button type="button" class="btn btn-sm btn-quiet" id="preset-godaddy-m365">Use GoDaddy Microsoft 365 Preset</button>
+              <button type="button" class="btn btn-sm btn-quiet" id="preset-godaddy-ws">Use GoDaddy Workspace Preset</button>
+            </div>
+
             <label class="check-item">
               <input type="checkbox" name="email_enabled" value="true" ${em.enabled ? 'checked' : ''}>
-              <span>Enable Automated Outbound Emails <small>Auto-email admin alerts &amp; client confirmations on housing/logistics/enquiry forms</small></span>
+              <span>Enable Automated Outbound Emails <small>Auto-email manrealestate@manrealestateandlogisticsllc.com &amp; send client confirmations on every form</small></span>
             </label>
 
             <label class="field"><span>Email Provider</span>
               <select name="email_provider">
-                <option value="smtp" ${em.provider === 'smtp' ? 'selected' : ''}>Direct SMTP (Gmail App Password, Outlook 365, Zoho, Custom)</option>
+                <option value="smtp" ${em.provider === 'smtp' ? 'selected' : ''}>GoDaddy Business Email SMTP (Microsoft 365 / Workspace / Custom)</option>
                 <option value="resend" ${em.provider === 'resend' ? 'selected' : ''}>Resend API (Recommended for Cloud)</option>
                 <option value="sendgrid" ${em.provider === 'sendgrid' ? 'selected' : ''}>SendGrid API</option>
               </select>
@@ -1863,16 +1886,21 @@ export async function settings(root, ctx) {
 
             <div class="grid-2">
               <label class="field"><span>From Name</span><input name="email_from_name" value="${esc(em.fromName || 'Manrealestate and Logistics LLC')}"></label>
-              <label class="field"><span>From Email Address</span><input name="email_from_address" type="email" value="${esc(em.fromAddress || '')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
-              <label class="field"><span>Admin Alert Recipient Email</span><input name="email_admin_to" type="email" value="${esc(em.adminTo || '')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
-              <label class="field"><span>Reply-To Email</span><input name="email_reply_to" type="email" value="${esc(em.replyTo || '')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
+              <label class="field"><span>From Email Address</span><input name="email_from_address" type="email" value="${esc(em.fromAddress || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
+              <label class="field"><span>Admin Alert Recipient Email</span><input name="email_admin_to" type="email" value="${esc(em.adminTo || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
+              <label class="field"><span>Reply-To Email</span><input name="email_reply_to" type="email" value="${esc(em.replyTo || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
             </div>
 
             <div class="grid-2">
-              <label class="field"><span>SMTP Host</span><input name="smtp_host" value="${esc(em.smtpHost || 'smtp.gmail.com')}" placeholder="smtp.gmail.com"></label>
-              <label class="field"><span>SMTP Port</span><input name="smtp_port" type="number" value="${em.smtpPort || 465}" placeholder="465 or 587"></label>
-              <label class="field"><span>SMTP Username</span><input name="smtp_user" value="${esc(em.smtpUser || '')}" placeholder="your@gmail.com"></label>
-              <label class="field"><span>SMTP Password / App Password</span><input name="smtp_pass" type="password" placeholder="${em.hasSmtpPass ? 'Saved (leave blank to keep)' : 'Enter 16-char app password'}"></label>
+              <label class="field"><span>SMTP Host</span><input name="smtp_host" value="${esc(em.smtpHost || 'smtp.office365.com')}" placeholder="smtp.office365.com or smtpout.secureserver.net"></label>
+              <label class="field"><span>SMTP Port</span><input name="smtp_port" type="number" value="${em.smtpPort || 587}" placeholder="587 (STARTTLS) or 465 (SSL)"></label>
+              <label class="field"><span>SMTP / GoDaddy Email Username</span><input name="smtp_user" value="${esc(em.smtpUser || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
+              <label class="field"><span>GoDaddy Email Password / App Password</span><input name="smtp_pass" type="password" placeholder="${em.hasSmtpPass ? 'Saved (leave blank to keep)' : 'Enter GoDaddy mailbox password'}"></label>
+            </div>
+
+            <div class="grid-2">
+              <label class="field"><span>IMAP Host (Receive GoDaddy Inbox)</span><input name="imap_host" value="${esc(em.imapHost || 'outlook.office365.com')}" placeholder="outlook.office365.com or imap.secureserver.net"></label>
+              <label class="field"><span>IMAP Port (SSL)</span><input name="imap_port" type="number" value="${em.imapPort || 993}" placeholder="993"></label>
             </div>
 
             <div class="grid-2">
@@ -1893,6 +1921,12 @@ export async function settings(root, ctx) {
                 <input name="to" type="email" required value="${esc(em.adminTo || company.email || '')}" placeholder="recipient@example.com" style="flex:1;min-width:200px">
                 <button class="btn btn-emerald" type="submit">Send Test Email</button>
               </form>
+            </div>
+
+            <div class="card panel" style="display:grid;gap:10px">
+              <h3>Sync GoDaddy Business Inbox</h3>
+              <p class="hint">Pull incoming emails sent to <strong>manrealestate@manrealestateandlogisticsllc.com</strong> directly into your Admin Dashboard's <strong>Enquiries, Emails &amp; Messages</strong> inbox.</p>
+              <button class="btn btn-primary" id="sync-godaddy-inbox-btn" type="button">Sync GoDaddy Inbox Now</button>
             </div>
 
             <div class="card panel" style="display:grid;gap:10px">
@@ -2093,6 +2127,46 @@ export async function settings(root, ctx) {
       ctx.toast('Company settings saved!');
       data = await api('/api/settings');
       draw();
+    });
+
+    root.querySelector('#preset-godaddy-m365')?.addEventListener('click', () => {
+      const f = root.querySelector('#cfg-email');
+      if (!f) return;
+      f.elements.email_provider.value = 'smtp';
+      f.elements.smtp_host.value = 'smtp.office365.com';
+      f.elements.smtp_port.value = '587';
+      f.elements.imap_host.value = 'outlook.office365.com';
+      f.elements.imap_port.value = '993';
+      f.elements.smtp_user.value = 'manrealestate@manrealestateandlogisticsllc.com';
+      ctx.toast('GoDaddy Microsoft 365 settings filled in — enter your mailbox password and click Save.');
+    });
+
+    root.querySelector('#preset-godaddy-ws')?.addEventListener('click', () => {
+      const f = root.querySelector('#cfg-email');
+      if (!f) return;
+      f.elements.email_provider.value = 'smtp';
+      f.elements.smtp_host.value = 'smtpout.secureserver.net';
+      f.elements.smtp_port.value = '465';
+      f.elements.imap_host.value = 'imap.secureserver.net';
+      f.elements.imap_port.value = '993';
+      f.elements.smtp_user.value = 'manrealestate@manrealestateandlogisticsllc.com';
+      ctx.toast('GoDaddy Workspace Email settings filled in — enter your mailbox password and click Save.');
+    });
+
+    root.querySelector('#sync-godaddy-inbox-btn')?.addEventListener('click', async (e) => {
+      const btn = e.target;
+      btn.disabled = true;
+      btn.textContent = 'Syncing GoDaddy Inbox…';
+      try {
+        const res = await api('/api/admin/integrations/sync-inbox', { method: 'POST' });
+        ctx.toast(res.message || 'Inbox synced!');
+        data = await api('/api/settings');
+        draw();
+      } catch (err) {
+        ctx.toast(err.message);
+        btn.disabled = false;
+        btn.textContent = 'Sync GoDaddy Inbox Now';
+      }
     });
 
     root.querySelector('#cfg-email')?.addEventListener('submit', async (e) => {

@@ -31,14 +31,14 @@ function createTransportJob(input) {
   notifyRole('super_admin', null, 'Expedited transport request', `${input.name || 'Client'} requested ${String(input.type || 'logistics').replace('_', ' ')}: ${input.pickup || ''} → ${input.dropoff || ''}`, 'transport', `#/transport/${id}`);
   notifyRole('dispatch_officer', null, 'Transport request', `${input.name || 'Someone'} asked for ${String(input.type || 'transport').replace('_', ' ')}.`, 'transport', `#/transport/${id}`);
   const created = get('SELECT * FROM transport_jobs WHERE id = ?', [id]);
-  dispatchMultiChannelAlert({
+  const alertPromise = dispatchMultiChannelAlert({
     subject: `New Expedited Freight Request (${created.reference})`,
     textBody: `Client: ${input.name || 'Client'} (${input.email || ''}${input.phone ? `, ${input.phone}` : ''})\nRoute: ${input.pickup || ''} → ${input.dropoff || ''}\nWindow: ${input.windowText || 'As requested'} | Urgency: ${input.urgency || 'medium'}\nDetails: ${input.details || ''}`,
     clientEmail: input.email,
     clientName: input.name,
     clientConfirmBody: `Your expedited transportation request (${created.reference}) for ${input.pickup || 'origin'} → ${input.dropoff || 'destination'} has been received by our dispatch desk.`
   });
-  return created;
+  return { ...created, _alertPromise: alertPromise };
 }
 
 function loadJob(id) {
@@ -109,7 +109,7 @@ function mountTransport(app) {
     res.json(job);
   }));
 
-  app.post('/api/public/transport-quotes', asyncRoute((req, res) => {
+  app.post('/api/public/transport-quotes', asyncRoute(async (req, res) => {
     const name = text(req.body.name, 120, { required: true, label: 'Name' });
     const email = emailOf(req.body.email);
     const whitestown = get("SELECT id FROM branches WHERE name = 'Whitestown' LIMIT 1");
@@ -142,6 +142,7 @@ function mountTransport(app) {
       currency: branch?.currency || 'USD',
       chargeTo: 'customer'
     });
+    if (job._alertPromise) await job._alertPromise;
     res.status(201).json({
       reference: job.reference,
       message: 'Your expedited transportation request has been received. Manrealestate and Logistics LLC dispatch will contact you shortly. For immediate dispatch call +1 (484) 406-5788.'

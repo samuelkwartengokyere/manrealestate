@@ -45,10 +45,42 @@ function digits(phone) {
   return String(phone || '').replace(/[^\d]/g, '');
 }
 
+function menuIcon() {
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>';
+}
+function pinIcon() {
+  return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+}
+function phoneIcon() {
+  return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+}
+function mailIcon() {
+  return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>';
+}
+
 let cachedMetaPromise = null;
+const META_CACHE_KEY = 'mrl_site_meta_v1';
 export function getSiteMeta() {
   if (!cachedMetaPromise) {
-    cachedMetaPromise = api('/api/public/meta').catch(() => null);
+    let stale = null;
+    try {
+      const raw = sessionStorage.getItem(META_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.data && Date.now() - parsed.ts < 60000) {
+          stale = parsed.data;
+        }
+      }
+    } catch { /* ignore storage errors */ }
+
+    const fresh = api('/api/public/meta')
+      .then((data) => {
+        try { sessionStorage.setItem(META_CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch { /* ignore */ }
+        return data;
+      })
+      .catch(() => stale);
+
+    cachedMetaPromise = stale ? Promise.resolve(stale) : fresh;
   }
   return cachedMetaPromise;
 }
@@ -63,21 +95,37 @@ export function mountChrome() {
     header.innerHTML = `
       <div class="header-inner">
         <a class="brand" href="/">
-          <span class="brand-svg">${brandLogoSvg(38)}</span>
-          <span>Manrealestate<small>and Logistics LLC</small></span>
+          <span class="brand-svg">${brandLogoSvg(36)}</span>
+          <span class="brand-text">Manrealestate<small>and Logistics LLC</small></span>
         </a>
-        <nav class="nav-links" id="nav-links">
+        <nav class="nav-links" id="nav-links" aria-label="Primary navigation">
           ${links.map(([href, label, key, id]) => `<a href="${href}" data-i18n="${key}" ${page === id ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+          <div class="nav-mobile-cta">
+            <a class="btn btn-primary btn-block" href="/apply.html" data-i18n="nav.request">Request Housing</a>
+            <a class="btn btn-emerald btn-block" href="/transport.html" data-i18n="hero.cta.logistics">Request Logistics Quote</a>
+          </div>
         </nav>
         <div class="header-actions">
           ${flagPickerHtml('header', true, false)}
           <button class="theme-icon" id="theme-btn" type="button" title="${dark ? 'Switch to light mode' : 'Switch to dark mode'}" aria-label="${dark ? 'Switch to light mode' : 'Switch to dark mode'}">${dark ? sun() : moon()}</button>
-          <a class="btn btn-primary btn-sm" href="/apply.html" data-i18n="nav.request">Request Housing</a>
-          <button class="menu-btn" id="menu-btn" type="button" aria-label="Menu" data-i18n="nav.menu">Menu</button>
+          <a class="btn btn-primary btn-sm header-cta-desktop" href="/apply.html" data-i18n="nav.request">Request Housing</a>
+          <button class="menu-btn" id="menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false">${menuIcon()}<span class="menu-btn-label" data-i18n="nav.menu">Menu</span></button>
         </div>
       </div>`;
 
-    header.querySelector('#menu-btn').onclick = () => header.querySelector('#nav-links').classList.toggle('open');
+    const menuBtn = header.querySelector('#menu-btn');
+    const navLinks = header.querySelector('#nav-links');
+    menuBtn.onclick = (e) => {
+      e.stopPropagation();
+      const open = navLinks.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded', String(open));
+    };
+    document.addEventListener('click', (e) => {
+      if (navLinks.classList.contains('open') && !header.contains(e.target)) {
+        navLinks.classList.remove('open');
+        menuBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
     header.querySelector('#theme-btn').onclick = () => {
       const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = next;
@@ -92,46 +140,92 @@ export function mountChrome() {
   }
 
   if (footer) {
+    const year = new Date().getFullYear();
     footer.className = 'site-footer';
     footer.innerHTML = `
+      <div class="footer-accent-line" aria-hidden="true"></div>
       <div class="container">
         <div class="footer-grid">
-          <div class="footer-col">
-            <a class="brand" href="/" style="margin-bottom:14px">
-              <span class="brand-svg">${brandLogoSvg(36)}</span>
-              <span>Manrealestate<small>and Logistics LLC</small></span>
+          <div class="footer-col footer-brand-col">
+            <a class="brand footer-brand-link" href="/">
+              <span class="brand-svg">${brandLogoSvg(38)}</span>
+              <span class="brand-text">Manrealestate<small>and Logistics LLC</small></span>
             </a>
-            <p class="hint" style="max-width:380px;margin-bottom:10px">Bridging dependable furnished housing and responsive business logistics across the United States.</p>
-            <p class="hint" id="foot-address">5334 Maywood Dr, Whitestown, Indiana 46075</p>
-            <p style="margin-top:8px;font-weight:700"><a id="foot-phone" href="tel:+14844065788" style="color:var(--brand);display:inline">+1 (484) 406-5788</a></p>
-            <p style="margin-top:4px;font-size:13.5px"><a id="foot-email" href="mailto:manrealestate@manrealestateandlogisticsllc.com" style="color:var(--ink-soft);display:inline;word-break:break-all">manrealestate@manrealestateandlogisticsllc.com</a></p>
-            <div id="foot-social" style="margin-top:14px"></div>
+            <p class="footer-tagline">Bridging dependable move-in-ready furnished housing and responsive expedited business logistics across the United States.</p>
+            <ul class="footer-contact-list">
+              <li>
+                <span class="footer-contact-ico">${pinIcon()}</span>
+                <span id="foot-address">5334 Maywood Dr, Whitestown, Indiana 46075</span>
+              </li>
+              <li>
+                <span class="footer-contact-ico">${phoneIcon()}</span>
+                <a id="foot-phone" href="tel:+14844065788">+1 (484) 406-5788</a>
+              </li>
+              <li>
+                <span class="footer-contact-ico">${mailIcon()}</span>
+                <a id="foot-email" href="mailto:manrealestate@manrealestateandlogisticsllc.com">manrealestate@manrealestateandlogisticsllc.com</a>
+              </li>
+            </ul>
+            <div class="footer-social-wrap">
+              <span class="footer-social-label">Connect with us</span>
+              <div id="foot-social"></div>
+            </div>
           </div>
-          <div class="footer-col">
+
+          <div class="footer-col footer-nav-col">
             <h4 data-i18n="foot.services">Services</h4>
-            <a href="/properties.html" data-i18n="nav.properties">Properties</a>
-            <a href="/apply.html" data-i18n="nav.request">Request Housing</a>
-            <a href="/transport.html" data-i18n="nav.logistics">Logistics</a>
-            <a href="/inclusive.html" data-i18n="nav.housing">Housing</a>
+            <ul class="footer-links">
+              <li><a href="/properties.html" data-i18n="nav.properties">Properties</a></li>
+              <li><a href="/apply.html" data-i18n="nav.request">Request Housing</a></li>
+              <li><a href="/transport.html" data-i18n="nav.logistics">Logistics</a></li>
+              <li><a href="/inclusive.html" data-i18n="nav.housing">Housing</a></li>
+            </ul>
           </div>
-          <div class="footer-col">
+
+          <div class="footer-col footer-nav-col">
             <h4 data-i18n="foot.company">Company</h4>
-            <a href="/about.html" data-i18n="nav.about">About</a>
-            <a href="/faq.html">FAQ</a>
-            <a href="/contact.html" data-i18n="nav.contact">Contact</a>
+            <ul class="footer-links">
+              <li><a href="/about.html" data-i18n="nav.about">About</a></li>
+              <li><a href="/faq.html">FAQ</a></li>
+              <li><a href="/contact.html" data-i18n="nav.contact">Contact</a></li>
+              <li><a href="/properties.html?stepFree=1">Accessible Homes</a></li>
+            </ul>
           </div>
+
           <div class="footer-col">
-            <h4>Direct Line</h4>
-            <a id="foot-call" href="tel:+14844065788">Call +1 (484) 406-5788</a>
-            <a id="foot-sms" href="sms:+14844065788">Text / SMS</a>
-            <a id="foot-wa" href="https://wa.me/14844065788" target="_blank" rel="noreferrer">WhatsApp Dispatch</a>
+            <div class="footer-dispatch-card">
+              <div class="footer-dispatch-pill"><span class="pulse" aria-hidden="true"></span> Nationwide US Dispatch</div>
+              <h4>Direct Coordination Desk</h4>
+              <p class="footer-dispatch-desc">Need immediate furnished housing placement or urgent freight pickup? Reach our Whitestown team directly.</p>
+              <div class="footer-dispatch-actions">
+                <a class="btn btn-primary btn-sm" id="foot-call" href="tel:+14844065788">Call +1 (484) 406-5788</a>
+                <div class="footer-dispatch-row">
+                  <a class="btn btn-emerald btn-sm" id="foot-sms" href="sms:+14844065788">Text / SMS</a>
+                  <a class="btn btn-line btn-sm" id="foot-wa" href="https://wa.me/14844065788" target="_blank" rel="noreferrer">WhatsApp</a>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+
         <div class="footer-bottom">
-          <p id="foot-note" data-i18n="foot.note">Manrealestate and Logistics LLC · 5334 Maywood Dr, Whitestown, Indiana 46075 · Nationwide Furnished Housing &amp; Expedited Business Logistics.</p>
+          <div class="footer-bottom-copy">
+            <strong>&copy; ${year} Manrealestate and Logistics LLC.</strong>
+            <span id="foot-note" data-i18n="foot.note">5334 Maywood Dr, Whitestown, Indiana 46075 · Nationwide Furnished Housing &amp; Expedited Business Logistics.</span>
+          </div>
           ${flagPickerHtml('footer', false, true)}
         </div>
       </div>`;
+
+    const footSocialInit = footer.querySelector('#foot-social');
+    if (footSocialInit) {
+      footSocialInit.innerHTML = renderSocialIcons([
+        { url: 'https://www.facebook.com/manrealestateandlogistics' },
+        { url: 'https://www.instagram.com/manrealestateandlogistics' },
+        { url: 'https://www.linkedin.com/company/manrealestate-and-logistics-llc' },
+        { url: 'https://wa.me/14844065788' }
+      ], { size: 'sm' });
+    }
   }
 
   // Bind custom flag language pickers

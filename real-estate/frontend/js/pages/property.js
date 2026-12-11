@@ -1,5 +1,5 @@
 import { api, toast } from '../api.js';
-import { badge, esc, labelize, money } from '../format.js';
+import { badge, esc, labelize, money, optimizeImageUrl } from '../format.js';
 
 const FEATURES = {
   wheelchair_entrance: 'Wheelchair entrance',
@@ -36,7 +36,7 @@ export async function init() {
       organisation: 'Managed Furnished Portfolio',
       role: 'Property Manager',
       phone: '+1 (484) 406-5788',
-      email: 'info@manrealestate.com',
+      email: 'manrealestate@manrealestateandlogisticsllc.com',
       whatsapp: '+14844065788',
       verified: true
     };
@@ -57,8 +57,8 @@ export async function init() {
       </nav>
 
       <div class="gallery">
-        <div class="photo" style="background-image:url('${esc(home.coverImage)}')"></div>
-        <div class="photo" style="background-image:url('${esc(home.images?.[1]?.url || home.coverImage)}')"></div>
+        <div class="photo" style="background-image:url('${esc(optimizeImageUrl(home.coverImage, 1100, 78))}')"></div>
+        <div class="photo" style="background-image:url('${esc(optimizeImageUrl(home.images?.[1]?.url || home.coverImage, 900, 75))}')"></div>
       </div>
 
       <div class="detail-grid">

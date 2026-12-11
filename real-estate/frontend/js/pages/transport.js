@@ -1,8 +1,9 @@
 import { api, toast } from '../api.js';
+import { getSiteMeta } from '../chrome.js';
 import { esc } from '../format.js';
 
 export async function init() {
-  const meta = await api('/api/public/meta');
+  const meta = (await getSiteMeta()) || { countries: [] };
   const form = document.querySelector('#quote');
   const wrap = document.querySelector('#quote-wrap');
   form.branchId.innerHTML = meta.countries.flatMap((c) => c.branches.map((b) => `<option value="${b.id}" ${b.name === 'Whitestown' ? 'selected' : ''}>${esc(b.city)}, ${esc(c.name)}</option>`)).join('');

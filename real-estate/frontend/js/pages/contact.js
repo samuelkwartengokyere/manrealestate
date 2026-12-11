@@ -1,4 +1,5 @@
 import { api, toast } from '../api.js';
+import { getSiteMeta } from '../chrome.js';
 import { esc } from '../format.js';
 
 function digits(phone) {
@@ -6,10 +7,10 @@ function digits(phone) {
 }
 
 export async function init() {
-  const meta = await api('/api/public/meta');
+  const meta = (await getSiteMeta()) || { company: {}, countries: [] };
   const company = meta.company || {};
   const phone = company.phone || '+1 (484) 406-5788';
-  const email = company.email || 'info@manrealestate.com';
+  const email = company.email || 'manrealestate@manrealestateandlogisticsllc.com';
   const actions = document.querySelector('#company-actions');
   if (actions) {
     const d = digits(phone);

@@ -32,30 +32,49 @@ function logComm(channel, direction, recipient, subject, body, provider, status,
   } catch { /* table may not exist yet before migrate */ }
 }
 
+const OFFICIAL_EMAIL = 'manrealestate@manrealestateandlogisticsllc.com';
+
 function getIntegrationConfig({ maskSecrets = false } = {}) {
   const mask = (v) => {
     if (!maskSecrets || !v) return v || '';
     if (v.length <= 8) return '••••••••';
     return `${v.slice(0, 4)}••••${v.slice(-4)}`;
   };
+  const smtpPassRaw = getSetting('smtp_pass', 'SMTP_PASS', '');
+  const resendKeyRaw = getSetting('resend_api_key', 'RESEND_API_KEY', '');
+  const sendgridKeyRaw = getSetting('sendgrid_api_key', 'SENDGRID_API_KEY', '');
+  const emailEnabledRaw = getSetting('email_enabled', 'EMAIL_ENABLED', '');
+  const hasAnyEmailCred = Boolean(smtpPassRaw || resendKeyRaw || sendgridKeyRaw);
+  const emailEnabled = emailEnabledRaw === 'true' || (emailEnabledRaw === '' && hasAnyEmailCred);
+  const smtpHostRaw = getSetting('smtp_host', 'SMTP_HOST', 'smtp.office365.com');
+  const smtpPortRaw = Number(getSetting('smtp_port', 'SMTP_PORT', smtpHostRaw === 'smtpout.secureserver.net' ? '465' : '587')) || 587;
+  const smtpSecureDefault = smtpPortRaw === 465 ? 'true' : 'false';
+  const smtpUserRaw = getSetting('smtp_user', 'SMTP_USER', OFFICIAL_EMAIL);
+  const imapHostDefault = smtpHostRaw.includes('secureserver') ? 'imap.secureserver.net' : 'outlook.office365.com';
+
   return {
     email: {
-      enabled: getSetting('email_enabled', 'EMAIL_ENABLED', 'false') === 'true',
+      enabled: emailEnabled,
       provider: getSetting('email_provider', 'EMAIL_PROVIDER', 'smtp'),
       fromName: getSetting('email_from_name', 'EMAIL_FROM_NAME', getSetting('org_name', null, 'Manrealestate and Logistics LLC')),
-      fromAddress: getSetting('email_from_address', 'EMAIL_FROM_ADDRESS', getSetting('org_email', null, 'manrealestate@manrealestateandlogisticsllc.com')),
-      adminTo: getSetting('email_admin_to', 'EMAIL_ADMIN_TO', getSetting('org_email', null, 'manrealestate@manrealestateandlogisticsllc.com')),
-      replyTo: getSetting('email_reply_to', 'EMAIL_REPLY_TO', getSetting('org_email', null, 'manrealestate@manrealestateandlogisticsllc.com')),
-      smtpHost: getSetting('smtp_host', 'SMTP_HOST', 'smtp.gmail.com'),
-      smtpPort: Number(getSetting('smtp_port', 'SMTP_PORT', '465')) || 465,
-      smtpSecure: getSetting('smtp_secure', 'SMTP_SECURE', 'true') !== 'false',
-      smtpUser: getSetting('smtp_user', 'SMTP_USER', ''),
-      smtpPass: mask(getSetting('smtp_pass', 'SMTP_PASS', '')),
-      hasSmtpPass: Boolean(getSetting('smtp_pass', 'SMTP_PASS', '')),
-      resendApiKey: mask(getSetting('resend_api_key', 'RESEND_API_KEY', '')),
-      hasResendKey: Boolean(getSetting('resend_api_key', 'RESEND_API_KEY', '')),
-      sendgridApiKey: mask(getSetting('sendgrid_api_key', 'SENDGRID_API_KEY', '')),
-      hasSendgridKey: Boolean(getSetting('sendgrid_api_key', 'SENDGRID_API_KEY', '')),
+      fromAddress: getSetting('email_from_address', 'EMAIL_FROM_ADDRESS', OFFICIAL_EMAIL),
+      adminTo: getSetting('email_admin_to', 'EMAIL_ADMIN_TO', OFFICIAL_EMAIL),
+      replyTo: getSetting('email_reply_to', 'EMAIL_REPLY_TO', OFFICIAL_EMAIL),
+      smtpHost: smtpHostRaw,
+      smtpPort: smtpPortRaw,
+      smtpSecure: getSetting('smtp_secure', 'SMTP_SECURE', smtpSecureDefault) === 'true',
+      smtpUser: smtpUserRaw,
+      smtpPass: mask(smtpPassRaw),
+      hasSmtpPass: Boolean(smtpPassRaw),
+      imapHost: getSetting('imap_host', 'IMAP_HOST', imapHostDefault),
+      imapPort: Number(getSetting('imap_port', 'IMAP_PORT', '993')) || 993,
+      imapUser: getSetting('imap_user', 'IMAP_USER', smtpUserRaw),
+      imapPass: mask(getSetting('imap_pass', 'IMAP_PASS', smtpPassRaw)),
+      hasImapPass: Boolean(getSetting('imap_pass', 'IMAP_PASS', smtpPassRaw)),
+      resendApiKey: mask(resendKeyRaw),
+      hasResendKey: Boolean(resendKeyRaw),
+      sendgridApiKey: mask(sendgridKeyRaw),
+      hasSendgridKey: Boolean(sendgridKeyRaw),
       inboundSecret: mask(getSetting('inbound_email_secret', 'INBOUND_EMAIL_SECRET', 'mrl-inbound-secret')),
       hasInboundSecret: Boolean(getSetting('inbound_email_secret', 'INBOUND_EMAIL_SECRET', 'mrl-inbound-secret')),
     },
@@ -168,7 +187,15 @@ function sendViaSmtp({ host, port, secure, user, pass, fromName, fromAddress, to
         await cmd('EHLO manrealestateandlogisticsllc.com', [250]);
         if (!useImplicitTls) {
           await cmd('STARTTLS', [220]);
-          const tlsSock = tls.connect({ socket, servername: host });
+          socket.removeAllListeners('data');
+          socket.removeAllListeners('error');
+          socket.removeAllListeners('timeout');
+          buffer = '';
+          queue = [];
+          const tlsSock = await new Promise((res, rej) => {
+            const upgraded = tls.connect({ socket, servername: host, timeout: 12000 }, () => res(upgraded));
+            upgraded.once('error', rej);
+          });
           socket = tlsSock;
           attachListeners(socket);
           await cmd('EHLO manrealestateandlogisticsllc.com', [250]);
@@ -414,98 +441,460 @@ async function syncToSupabase() {
   const key = cfg.serviceRoleKey || cfg.anonKey;
   if (!cfg.url || !key) throw new Error('Configure Supabase URL and Secret Key first.');
   const base = cfg.url.replace(/\/+$/, '');
-  const headers = supabaseAuthHeaders(key, {
-    'Content-Type': 'application/json',
-    Prefer: 'resolution=merge-duplicates,return=minimal'
-  });
+  const baseHeaders = supabaseAuthHeaders(key, { 'Content-Type': 'application/json' });
 
-  const pushTable = async (table, rows) => {
-    if (!rows.length) return 0;
-    const r = await fetch(`${base}/rest/v1/${table}`, {
+  const pushTable = async (table, rows, { onConflict = null, returnRows = false } = {}) => {
+    if (!rows.length) return returnRows ? [] : 0;
+    const qs = onConflict ? `?on_conflict=${encodeURIComponent(onConflict)}` : '';
+    const prefer = `resolution=merge-duplicates,return=${returnRows ? 'representation' : 'minimal'}`;
+    const r = await fetch(`${base}/rest/v1/${table}${qs}`, {
       method: 'POST',
-      headers,
+      headers: { ...baseHeaders, Prefer: prefer },
       body: JSON.stringify(rows)
     });
     if (!r.ok) {
       const t = await r.text();
-      throw new Error(`Supabase sync failed on "${table}" (${r.status}): ${t.slice(0, 180)}`);
+      throw new Error(`Supabase sync failed on "${table}" (${r.status}): ${t.slice(0, 220)}`);
     }
+    if (returnRows) return r.json().catch(() => []);
     return rows.length;
   };
 
   const results = {};
-  results.countries = await pushTable('countries', all("SELECT * FROM countries WHERE code = 'US'").map((c) => ({
-    ...c,
+
+  // 1. Countries (upsert on code so Supabase's BIGSERIAL id is preserved)
+  const usCountries = all("SELECT code, name, currency, locale, timezone, payment_methods, languages FROM countries WHERE code = 'US'").map((c) => ({
+    code: c.code,
+    name: c.name,
+    currency: c.currency,
+    locale: c.locale,
+    timezone: c.timezone,
     payment_methods: JSON.parse(c.payment_methods || '[]'),
     languages: JSON.parse(c.languages || '[]')
-  })));
-  results.branches = await pushTable('branches', all('SELECT b.* FROM branches b JOIN countries c ON c.id = b.country_id WHERE c.code = \'US\''));
-  results.settings = await pushTable('settings', all('SELECT key, value FROM settings'));
-  results.properties = await pushTable('properties', all("SELECT p.* FROM properties p JOIN branches b ON b.id = p.branch_id JOIN countries c ON c.id = b.country_id WHERE c.code = 'US'").map((p) => ({
-    ...p,
-    owner_id: null,
-    partner_id: undefined,
-    accessibility: JSON.parse(p.accessibility || '[]'),
-    amenities: JSON.parse(p.amenities || '[]'),
-    featured: Boolean(p.featured)
-  })));
-  results.applications = await pushTable('applications', all('SELECT * FROM applications').map((a) => ({
-    ...a,
-    user_id: null,
-    assigned_officer_id: null,
-    decided_by: null,
-    property_interest_id: null,
-    needs_transport: Boolean(a.needs_transport)
-  })));
-  results.enquiries = await pushTable('enquiries', all('SELECT * FROM enquiries').map((e) => ({
-    ...e,
-    user_id: null,
-    replied_by: null,
-    assignee_id: null,
-    property_id: null,
-    callback: Boolean(e.callback),
-    needs_transport: Boolean(e.needs_transport),
-    sms_opt_in: Boolean(e.sms_opt_in)
-  })));
-  results.transport_jobs = await pushTable('transport_jobs', all('SELECT * FROM transport_jobs').map((j) => ({
-    ...j,
-    user_id: null,
-    assignee_id: null,
-    property_id: null
-  })));
+  }));
+  const syncedCountries = await pushTable('countries', usCountries, { onConflict: 'code', returnRows: true });
+  const usCountryId = syncedCountries?.[0]?.id;
+  results.countries = syncedCountries.length;
+
+  // 2. Branches (find or create Whitestown branch in Supabase and update official GoDaddy email)
+  const localBranch = get("SELECT b.* FROM branches b JOIN countries c ON c.id = b.country_id WHERE c.code = 'US' ORDER BY b.id LIMIT 1");
+  let supabaseBranchId = null;
+  if (localBranch && usCountryId) {
+    const existingRes = await fetch(`${base}/rest/v1/branches?name=eq.${encodeURIComponent(localBranch.name)}&select=id&limit=1`, {
+      headers: supabaseAuthHeaders(key)
+    });
+    const existingBranches = existingRes.ok ? await existingRes.json().catch(() => []) : [];
+    if (existingBranches.length) {
+      supabaseBranchId = existingBranches[0].id;
+      await fetch(`${base}/rest/v1/branches?id=eq.${supabaseBranchId}`, {
+        method: 'PATCH',
+        headers: { ...baseHeaders, Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          city: localBranch.city,
+          address: localBranch.address,
+          phone: localBranch.phone,
+          email: localBranch.email || OFFICIAL_EMAIL
+        })
+      });
+      results.branches = 1;
+    } else {
+      const inserted = await pushTable('branches', [{
+        country_id: usCountryId,
+        name: localBranch.name,
+        city: localBranch.city,
+        address: localBranch.address,
+        phone: localBranch.phone,
+        email: localBranch.email || OFFICIAL_EMAIL
+      }], { returnRows: true });
+      supabaseBranchId = inserted?.[0]?.id || null;
+      results.branches = inserted.length;
+    }
+  } else {
+    results.branches = 0;
+  }
+
+  // 3. Settings (upsert on key)
+  results.settings = await pushTable('settings', all('SELECT key, value FROM settings'), { onConflict: 'key' });
+
+  // 4. US Properties (upsert on code with Supabase branch_id)
+  if (supabaseBranchId) {
+    const propRows = all("SELECT p.* FROM properties p JOIN branches b ON b.id = p.branch_id JOIN countries c ON c.id = b.country_id WHERE c.code = 'US'").map((p) => ({
+      code: p.code,
+      branch_id: supabaseBranchId,
+      owner_id: null,
+      title: p.title,
+      type: p.type,
+      programme: p.programme,
+      description: p.description,
+      address: p.address,
+      city: p.city,
+      region: p.region,
+      bedrooms: p.bedrooms,
+      bathrooms: p.bathrooms,
+      size_sqm: p.size_sqm,
+      rent_amount: p.rent_amount,
+      currency: p.currency,
+      deposit_amount: p.deposit_amount,
+      frequency: p.frequency,
+      tenure: p.tenure,
+      status: p.status,
+      listing_status: p.listing_status,
+      verification_status: p.verification_status,
+      accessibility: JSON.parse(p.accessibility || '[]'),
+      accessibility_verified_by: p.accessibility_verified_by,
+      accessibility_verified_at: p.accessibility_verified_at,
+      amenities: JSON.parse(p.amenities || '[]'),
+      cover_image: p.cover_image,
+      lat: p.lat,
+      lng: p.lng,
+      valuation: p.valuation,
+      acquired_on: p.acquired_on,
+      featured: Boolean(p.featured),
+      modification_note: p.modification_note,
+      modification_estimate: p.modification_estimate,
+      modification_noted_on: p.modification_noted_on,
+      created_at: p.created_at,
+      updated_at: p.updated_at
+    }));
+    results.properties = await pushTable('properties', propRows, { onConflict: 'code' });
+
+    // 5. Housing Applications (upsert on reference)
+    const appRows = all('SELECT * FROM applications').map((a) => ({
+      reference: a.reference,
+      branch_id: supabaseBranchId,
+      full_name: a.full_name,
+      email: a.email,
+      phone: a.phone,
+      id_type: a.id_type,
+      id_ref: a.id_ref,
+      category: a.category,
+      status: a.status,
+      household_size: a.household_size,
+      adults: a.adults,
+      children: a.children,
+      income_monthly: a.income_monthly,
+      currency: a.currency,
+      employment: a.employment,
+      current_housing: a.current_housing,
+      preferred_city: a.preferred_city,
+      preferred_type: a.preferred_type,
+      bedrooms_needed: a.bedrooms_needed,
+      budget: a.budget,
+      needs_transport: Boolean(a.needs_transport),
+      commute_note: a.commute_note,
+      urgency: a.urgency,
+      accessibility_needs: a.accessibility_needs,
+      narrative: a.narrative,
+      decision_reason: a.decision_reason,
+      decided_at: a.decided_at,
+      created_at: a.created_at,
+      updated_at: a.updated_at
+    }));
+    results.applications = await pushTable('applications', appRows, { onConflict: 'reference' });
+
+    // 6. Enquiries & Messages (upsert on id with mapped branch_id)
+    const enqRows = all('SELECT * FROM enquiries').map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      name: e.name,
+      email: e.email,
+      phone: e.phone,
+      subject: e.subject,
+      message: e.message,
+      branch_id: supabaseBranchId,
+      status: e.status,
+      reply: e.reply,
+      callback: Boolean(e.callback),
+      whatsapp: e.whatsapp,
+      needs_transport: Boolean(e.needs_transport),
+      auto_reply: e.auto_reply,
+      client_type: e.client_type,
+      recipient_type: e.recipient_type,
+      sms_opt_in: Boolean(e.sms_opt_in),
+      created_at: e.created_at
+    }));
+    results.enquiries = await pushTable('enquiries', enqRows, { onConflict: 'id' });
+
+    // 7. Transport Jobs (upsert on reference)
+    const jobRows = all('SELECT * FROM transport_jobs').map((j) => ({
+      reference: j.reference,
+      type: j.type,
+      status: j.status,
+      branch_id: supabaseBranchId,
+      requester_name: j.requester_name,
+      requester_email: j.requester_email,
+      requester_phone: j.requester_phone,
+      pickup: j.pickup,
+      dropoff: j.dropoff,
+      details: j.details,
+      window_text: j.window_text,
+      urgency: j.urgency,
+      fleet: j.fleet,
+      provider: j.provider,
+      driver_name: j.driver_name,
+      vehicle: j.vehicle,
+      quoted_amount: j.quoted_amount,
+      currency: j.currency,
+      charge_to: j.charge_to,
+      proof: j.proof,
+      scheduled_for: j.scheduled_for,
+      created_at: j.created_at,
+      updated_at: j.updated_at
+    }));
+    results.transport_jobs = await pushTable('transport_jobs', jobRows, { onConflict: 'reference' });
+  }
+
+  // 8. Communication Logs (upsert on id)
+  const commRows = all('SELECT id, channel, direction, recipient, subject, body, provider, status, error_message, created_at FROM communication_logs ORDER BY id DESC LIMIT 200');
+  results.communication_logs = await pushTable('communication_logs', commRows, { onConflict: 'id' });
+
   return results;
 }
 
-// Fire-and-forget multi-channel admin alert dispatcher (Email + WhatsApp + SMS)
-function dispatchMultiChannelAlert({ subject, textBody, clientEmail, clientName, clientConfirmBody }) {
-  const cfg = getIntegrationConfig({ maskSecrets: false });
-  setImmediate(async () => {
-    if (cfg.email.enabled && cfg.email.adminTo) {
-      sendEmail({ to: cfg.email.adminTo, subject, textBody }).catch(() => { });
-      if (clientEmail && clientConfirmBody) {
-        sendEmail({
-          to: clientEmail,
-          subject: `Confirmation: ${subject}`,
-          textBody: `Hello ${clientName || 'there'},\n\n${clientConfirmBody}\n\nManrealestate and Logistics LLC\n5334 Maywood Dr, Whitestown, Indiana 46075\nPhone: +1 (484) 406-5788`
-        }).catch(() => { });
-      }
-    }
-    if (cfg.whatsapp.enabled && ['meta_cloud', 'twilio_whatsapp'].includes(cfg.whatsapp.provider)) {
-      sendWhatsApp({ to: cfg.whatsapp.adminTo, body: `${subject}\n${textBody}` }).catch(() => { });
-    }
-    if (cfg.sms.enabled && ['twilio_sms', 'twilio_ready'].includes(cfg.sms.provider)) {
-      sendSms({ to: cfg.sms.adminTo, body: `${subject}: ${textBody.slice(0, 260)}` }).catch(() => { });
-    }
+// Lightweight zero-dependency IMAP sync for GoDaddy Business Email (Microsoft 365 / GoDaddy Workspace)
+function decodeHeaderWord(str) {
+  return String(str || '').replace(/=\?([^?]+)\?([BQ])\?([^?]+)\?=/gi, (_, _cs, enc, data) => {
+    try {
+      if (enc.toUpperCase() === 'B') return Buffer.from(data, 'base64').toString('utf8');
+      return data.replace(/_/g, ' ').replace(/=([0-9A-F]{2})/gi, (_m, h) => String.fromCharCode(parseInt(h, 16)));
+    } catch { return data; }
   });
 }
 
+function parseRawEmail(raw) {
+  const splitIdx = raw.indexOf('\r\n\r\n');
+  const headerPart = splitIdx >= 0 ? raw.slice(0, splitIdx) : raw;
+  const bodyPart = splitIdx >= 0 ? raw.slice(splitIdx + 4) : '';
+  const unfolded = headerPart.replace(/\r\n[ \t]+/g, ' ');
+  const headers = {};
+  for (const line of unfolded.split('\r\n')) {
+    const idx = line.indexOf(':');
+    if (idx > 0) {
+      const k = line.slice(0, idx).trim().toLowerCase();
+      if (!headers[k]) headers[k] = decodeHeaderWord(line.slice(idx + 1).trim());
+    }
+  }
+  let text = bodyPart;
+  const ct = headers['content-type'] || '';
+  const boundaryMatch = ct.match(/boundary="?([^";\r\n]+)"?/i);
+  if (boundaryMatch) {
+    const parts = bodyPart.split(`--${boundaryMatch[1]}`);
+    const plain = parts.find((p) => /content-type:\s*text\/plain/i.test(p)) || parts.find((p) => /content-type:\s*text\/html/i.test(p)) || parts[1] || '';
+    const pSplit = plain.indexOf('\r\n\r\n');
+    const pHdr = pSplit >= 0 ? plain.slice(0, pSplit) : '';
+    let pBody = pSplit >= 0 ? plain.slice(pSplit + 4).replace(/\r\n--$/, '').trim() : plain.trim();
+    if (/content-transfer-encoding:\s*base64/i.test(pHdr)) {
+      try { pBody = Buffer.from(pBody.replace(/\s+/g, ''), 'base64').toString('utf8'); } catch { /* ignore */ }
+    } else if (/content-transfer-encoding:\s*quoted-printable/i.test(pHdr)) {
+      pBody = pBody.replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/gi, (_m, h) => String.fromCharCode(parseInt(h, 16)));
+    }
+    text = pBody;
+  } else if (/base64/i.test(headers['content-transfer-encoding'] || '')) {
+    try { text = Buffer.from(bodyPart.replace(/\s+/g, ''), 'base64').toString('utf8'); } catch { /* ignore */ }
+  } else if (/quoted-printable/i.test(headers['content-transfer-encoding'] || '')) {
+    text = bodyPart.replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/gi, (_m, h) => String.fromCharCode(parseInt(h, 16)));
+  }
+  // Strip HTML tags if only HTML part was available
+  if (/<html|<body|<div|<p>/i.test(text)) {
+    text = text.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  return {
+    from: headers.from || 'Unknown Sender',
+    subject: headers.subject || '(No Subject)',
+    messageId: headers['message-id'] || '',
+    date: headers.date || '',
+    text: String(text || '(Empty email body)').trim().slice(0, 4000)
+  };
+}
+
+function syncGoDaddyInbox({ limit = 15 } = {}) {
+  const cfg = getIntegrationConfig({ maskSecrets: false }).email;
+  const host = cfg.imapHost;
+  const port = cfg.imapPort || 993;
+  const user = cfg.imapUser || cfg.smtpUser || OFFICIAL_EMAIL;
+  const pass = cfg.imapPass || cfg.smtpPass;
+  if (!host || !user || !pass) {
+    return Promise.reject(new Error('Enter your GoDaddy Business Email username and password (SMTP/IMAP credentials) first.'));
+  }
+
+  return new Promise((resolve, reject) => {
+    const socket = tls.connect({ host, port, servername: host, timeout: 15000 });
+    let buf = '';
+    let tagSeq = 0;
+    let waiter = null;
+
+    const close = () => { try { socket.end(); } catch { /* ignore */ } };
+
+    const checkWaiter = () => {
+      if (!waiter) return;
+      const { tag, resolve: res, reject: rej } = waiter;
+      if (tag === null) {
+        const idx = buf.indexOf('\r\n');
+        if (idx >= 0) {
+          const line = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          waiter = null;
+          res(line);
+        }
+        return;
+      }
+      const re = new RegExp(`(?:^|\\r\\n)${tag} (OK|NO|BAD)[^\\r\\n]*\\r\\n`);
+      const m = buf.match(re);
+      if (m) {
+        const endIdx = m.index + m[0].length;
+        const full = buf.slice(0, endIdx);
+        buf = buf.slice(endIdx);
+        waiter = null;
+        if (m[1] === 'OK') res(full);
+        else rej(new Error(`IMAP ${m[1]}: ${m[0].trim()}`));
+      }
+    };
+
+    socket.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      checkWaiter();
+    });
+    socket.on('error', (err) => {
+      if (waiter) { const r = waiter.reject; waiter = null; r(err); }
+      else reject(err);
+    });
+    socket.on('timeout', () => {
+      close();
+      const err = new Error('IMAP connection timed out.');
+      if (waiter) { const r = waiter.reject; waiter = null; r(err); }
+      else reject(err);
+    });
+
+    const sendCmd = (command) => new Promise((res, rej) => {
+      const tag = `A${++tagSeq}`;
+      waiter = { tag, resolve: res, reject: rej };
+      socket.write(`${tag} ${command}\r\n`);
+      checkWaiter();
+    });
+
+    const waitGreeting = () => new Promise((res, rej) => {
+      waiter = { tag: null, resolve: res, reject: rej };
+      checkWaiter();
+    });
+
+    const q = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+
+    (async () => {
+      try {
+        await waitGreeting();
+        await sendCmd(`LOGIN ${q(user)} ${q(pass)}`);
+        const sel = await sendCmd('SELECT INBOX');
+        const existsMatch = sel.match(/\*\s+(\d+)\s+EXISTS/i);
+        const total = existsMatch ? Number(existsMatch[1]) : 0;
+        let imported = 0;
+        let skipped = 0;
+
+        if (total > 0) {
+          const start = Math.max(1, total - limit + 1);
+          const whitestown = get("SELECT id FROM branches WHERE name = 'Whitestown' LIMIT 1") || get('SELECT id FROM branches ORDER BY id LIMIT 1');
+          const admin = get("SELECT id FROM users WHERE role = 'super_admin' AND status = 'active' ORDER BY id LIMIT 1");
+
+          for (let seq = total; seq >= start; seq -= 1) {
+            const fetched = await sendCmd(`FETCH ${seq} (BODY.PEEK[])`);
+            const litMatch = fetched.match(/\{(\d+)\}\r\n/);
+            if (!litMatch) continue;
+            const rawStart = litMatch.index + litMatch[0].length;
+            const rawEmail = fetched.slice(rawStart, rawStart + Number(litMatch[1]));
+            const parsed = parseRawEmail(rawEmail);
+            const emailMatch = parsed.from.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+            const senderEmail = emailMatch ? emailMatch[0].toLowerCase() : 'inbound@external.email';
+            const senderName = parsed.from.replace(/<[^>]+>/g, '').replace(senderEmail, '').replace(/["']/g, '').trim() || senderEmail;
+            const extId = parsed.messageId || `imap:${senderEmail}:${parsed.subject}:${parsed.date}`;
+
+            const existing = get('SELECT id FROM enquiries WHERE external_message_id = ?', [extId]);
+            if (existing) {
+              skipped += 1;
+              continue;
+            }
+            const createdIso = parsed.date && !Number.isNaN(Date.parse(parsed.date))
+              ? new Date(parsed.date).toISOString()
+              : nowIso();
+            run(
+              `INSERT INTO enquiries (kind, name, email, subject, message, branch_id, status, assignee_id, recipient_type, external_message_id, created_at)
+               VALUES ('inbound_email', ?, ?, ?, ?, ?, 'open', ?, 'organization', ?, ?)`,
+              [senderName.slice(0, 120), senderEmail, parsed.subject.slice(0, 180), parsed.text, whitestown?.id || null, admin?.id || null, extId, createdIso]
+            );
+            logComm('email', 'inbound', senderEmail, parsed.subject, parsed.text, 'godaddy_imap', 'received');
+            if (admin?.id) {
+              run(
+                'INSERT INTO notifications (user_id, title, body, type, href, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                [admin.id, `Email: ${parsed.subject.slice(0, 70)}`, `From ${senderName} (${senderEmail})`, 'email', '#/enquiries', createdIso]
+              );
+            }
+            imported += 1;
+          }
+        }
+        await sendCmd('LOGOUT').catch(() => {});
+        close();
+        resolve({ ok: true, totalInbox: total, imported, skipped });
+      } catch (err) {
+        close();
+        reject(err);
+      }
+    })();
+  });
+}
+
+// Awaitable multi-channel admin alert dispatcher (works reliably on Vercel Serverless + local Node)
+async function dispatchMultiChannelAlert({ subject, textBody, clientEmail, clientName, clientConfirmBody }) {
+  const cfg = getIntegrationConfig({ maskSecrets: false });
+  const adminEmail = cfg.email.adminTo || OFFICIAL_EMAIL;
+  const tasks = [];
+
+  if (cfg.email.enabled && adminEmail) {
+    tasks.push(
+      sendEmail({
+        to: adminEmail,
+        subject,
+        textBody,
+        replyTo: clientEmail || cfg.email.replyTo || OFFICIAL_EMAIL
+      }).catch((err) => ({ ok: false, error: err.message }))
+    );
+    if (clientEmail && clientConfirmBody) {
+      tasks.push(
+        sendEmail({
+          to: clientEmail,
+          subject: `Confirmation: ${subject}`,
+          replyTo: OFFICIAL_EMAIL,
+          textBody: `Hello ${clientName || 'there'},\n\n${clientConfirmBody}\n\nManrealestate and Logistics LLC\n5334 Maywood Dr, Whitestown, Indiana 46075\nEmail: ${OFFICIAL_EMAIL}\nPhone: +1 (484) 406-5788`
+        }).catch((err) => ({ ok: false, error: err.message }))
+      );
+    }
+  } else {
+    logComm('email', 'outbound', adminEmail, subject, textBody, cfg.email.provider || 'smtp', 'queued_in_dashboard', 'Set SMTP_PASS (GoDaddy Business Email password) or RESEND_API_KEY in Vercel/Admin Settings to enable live delivery.');
+  }
+
+  if (cfg.whatsapp.enabled && ['meta_cloud', 'twilio_whatsapp'].includes(cfg.whatsapp.provider)) {
+    tasks.push(sendWhatsApp({ to: cfg.whatsapp.adminTo, body: `${subject}\n${textBody}` }).catch(() => {}));
+  }
+  if (cfg.sms.enabled && ['twilio_sms', 'twilio_ready'].includes(cfg.sms.provider)) {
+    tasks.push(sendSms({ to: cfg.sms.adminTo, body: `${subject}: ${textBody.slice(0, 260)}` }).catch(() => {}));
+  }
+  if (cfg.supabase.enabled && cfg.supabase.autoSync && (cfg.supabase.serviceRoleKey || cfg.supabase.anonKey)) {
+    tasks.push(syncToSupabase().catch(() => {}));
+  }
+
+  if (!tasks.length) return;
+  await Promise.race([
+    Promise.allSettled(tasks),
+    new Promise((resolve) => setTimeout(resolve, 7500))
+  ]);
+}
+
 module.exports = {
+  OFFICIAL_EMAIL,
   getIntegrationConfig,
   sendEmail,
   sendWhatsApp,
   sendSms,
   testSupabaseConnection,
   syncToSupabase,
+  syncGoDaddyInbox,
   dispatchMultiChannelAlert,
   logComm
 };

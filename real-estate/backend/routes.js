@@ -13,8 +13,8 @@ const {
 const { mountTransport, createTransportJob } = require('./transport');
 const { mountSms } = require('./sms');
 const {
-  getIntegrationConfig, sendEmail, sendSms,
-  testSupabaseConnection, syncToSupabase, dispatchMultiChannelAlert, logComm
+  OFFICIAL_EMAIL, getIntegrationConfig, sendEmail, sendSms,
+  testSupabaseConnection, syncToSupabase, syncGoDaddyInbox, dispatchMultiChannelAlert, logComm
 } = require('./integrations');
 const {
   shapeProperty, propertyHealth, loadApplication, presentApplication, matchApplication,
@@ -398,8 +398,14 @@ function propertyWritable(body, existing) {
 
 function mount(app) {
   app.get('/api/health', (req, res) => res.json({ ok: true, name: 'Manrealestate and Logistics LLC' }));
-  app.get('/api/public/meta', asyncRoute((req, res) => res.json(meta())));
-  app.get('/api/public/site-content', asyncRoute((req, res) => res.json(siteContent())));
+  app.get('/api/public/meta', asyncRoute((req, res) => {
+    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
+    res.json(meta());
+  }));
+  app.get('/api/public/site-content', asyncRoute((req, res) => {
+    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
+    res.json(siteContent());
+  }));
 
   app.patch('/api/admin/site-content', requirePerm('settings.manage'), asyncRoute((req, res) => {
     const current = siteContent();
@@ -539,6 +545,7 @@ function mount(app) {
   }));
 
   app.get('/api/public/stats', asyncRoute((req, res) => {
+    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
     const homes = get(`SELECT COUNT(*) AS count FROM properties WHERE listing_status = 'published' AND verification_status = 'verified' AND status = 'available'`);
     const households = get(`SELECT COUNT(*) AS count FROM tenants WHERE status = 'active'`);
     const cities = get(`SELECT COUNT(DISTINCT city) AS count FROM properties WHERE listing_status = 'published'`);
@@ -549,6 +556,7 @@ function mount(app) {
   }));
 
   app.get('/api/public/properties', asyncRoute((req, res) => {
+    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
     const where = ["c.code = 'US'", "p.listing_status = 'published'", "p.verification_status = 'verified'", "p.status IN ('available', 'reserved')"];
     const params = [];
     if (req.query.state) { where.push('LOWER(p.region) = LOWER(?)'); params.push(text(req.query.state, 80)); }
@@ -647,7 +655,7 @@ function mount(app) {
     res.json({ ...shaped, images, transit, owner, health: undefined });
   }));
 
-  app.post('/api/public/enquiries', asyncRoute((req, res) => {
+  app.post('/api/public/enquiries', asyncRoute(async (req, res) => {
     if (limited(`enq:${req.ip}`)) fail(429, 'Please wait a few minutes before sending another message.');
     const name = text(req.body.name, 120, { required: true, label: 'Name' });
     const email = emailOf(req.body.email);
@@ -695,7 +703,7 @@ function mount(app) {
     }
     const notifTitle = kind === 'owner_message' ? 'Direct message to property owner' : (callback ? 'Callback requested' : (kind === 'viewing' || kind === 'housing_enquiry' ? 'Property enquiry' : 'New website enquiry'));
     notifyRole('super_admin', null, notifTitle, `${name}${propRow ? ` (${propRow.title})` : ''}: ${message.slice(0, 120)}`, 'enquiry', '#/enquiries');
-    dispatchMultiChannelAlert({
+    await dispatchMultiChannelAlert({
       subject: `${notifTitle} — ${name}`,
       textBody: `From: ${name} (${email || 'no email'}${req.body.phone ? `, ${req.body.phone}` : ''})\n${propRow ? `Property: ${propRow.title} (${propRow.city})\n` : ''}Message:\n${message}`,
       clientEmail: email,
@@ -705,14 +713,14 @@ function mount(app) {
     res.status(201).json({ id, kind, message: auto, createdAt });
   }));
 
-  app.post('/api/public/applications', asyncRoute((req, res) => {
+  app.post('/api/public/applications', asyncRoute(async (req, res) => {
     if (limited(`app:${req.ip}`)) fail(429, 'Please wait a few minutes before submitting again.');
     const input = readApplicationInput(req.body);
     if (!input.consent) fail(400, 'Please confirm consent so our team can coordinate your housing request.');
     input.userId = null;
     const appRow = insertApplication(input, null);
     const confirmMsg = `Your furnished housing request (${appRow.reference}) has been received. Our team at Manrealestate and Logistics LLC will review your needs and reach out promptly. For urgent placement call +1 (484) 406-5788.`;
-    dispatchMultiChannelAlert({
+    await dispatchMultiChannelAlert({
       subject: `New Housing Request (${appRow.reference}) — ${input.fullName}`,
       textBody: `Client: ${input.fullName} (${input.email}${input.phone ? `, ${input.phone}` : ''})\nCategory: ${input.category} | Urgency: ${input.urgency}\nPreferred City: ${input.preferredCity} | Beds: ${input.bedroomsNeeded} | Budget: ${input.budget} ${input.currency}\nNotes: ${input.narrative || ''}`,
       clientEmail: input.email,
@@ -1636,15 +1644,28 @@ function mount(app) {
     res.json({ data, total, ...page });
   }));
 
-  app.post('/api/enquiries/:id/reply', requirePerm('enquiries.reply'), asyncRoute((req, res) => {
+  app.post('/api/enquiries/:id/reply', requirePerm('enquiries.reply'), asyncRoute(async (req, res) => {
     const row = get('SELECT * FROM enquiries WHERE id = ?', [req.params.id]);
     if (!row) fail(404, 'Enquiry not found.');
     if (row.branch_id) guardBranch(req.user, row.branch_id);
     const reply = text(req.body.reply, 2000, { required: true, label: 'Reply' });
     run(`UPDATE enquiries SET reply = ?, replied_by = ?, status = 'replied' WHERE id = ?`, [reply, req.user.id, row.id]);
     if (row.user_id) notify(row.user_id, 'Reply to your message', reply, 'support', '#/support');
+    let emailSent = false;
+    const cfg = getIntegrationConfig({ maskSecrets: false }).email;
+    if (cfg.enabled && row.email) {
+      try {
+        await sendEmail({
+          to: row.email,
+          replyTo: OFFICIAL_EMAIL,
+          subject: `Re: ${row.subject || 'Your enquiry with Manrealestate and Logistics LLC'}`,
+          textBody: `Hello ${row.name || 'there'},\n\n${reply}\n\nBest regards,\nManrealestate and Logistics LLC\n5334 Maywood Dr, Whitestown, Indiana 46075\nEmail: ${OFFICIAL_EMAIL}\nPhone: +1 (484) 406-5788`
+        });
+        emailSent = true;
+      } catch { /* failure already recorded in communication_logs */ }
+    }
     audit(req.user.id, 'enquiry.reply', 'enquiry', row.id, reply.slice(0, 180));
-    res.json({ ok: true });
+    res.json({ ok: true, emailSent });
   }));
 
   app.patch('/api/enquiries/:id/status', requirePerm('enquiries.reply'), asyncRoute((req, res) => {
@@ -1751,11 +1772,13 @@ function mount(app) {
       'sms_phone', 'sms_provider', 'sms_template', 'whatsapp_template', 'twilio_sid', 'twilio_from',
       'twilio_auth_token', 'sms_api_enabled',
       'email_enabled', 'email_provider', 'email_from_name', 'email_from_address', 'email_admin_to', 'email_reply_to',
-      'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_pass', 'resend_api_key', 'sendgrid_api_key', 'inbound_email_secret',
+      'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_pass',
+      'imap_host', 'imap_port', 'imap_user', 'imap_pass',
+      'resend_api_key', 'sendgrid_api_key', 'inbound_email_secret',
       'supabase_enabled', 'supabase_auto_sync', 'supabase_url', 'supabase_anon_key', 'supabase_service_role_key', 'supabase_db_url'
     ];
     const secretKeys = [
-      'smtp_pass', 'resend_api_key', 'sendgrid_api_key', 'inbound_email_secret',
+      'smtp_pass', 'imap_pass', 'resend_api_key', 'sendgrid_api_key', 'inbound_email_secret',
       'twilio_auth_token',
       'supabase_anon_key', 'supabase_service_role_key', 'supabase_db_url'
     ];
@@ -1777,14 +1800,26 @@ function mount(app) {
   }));
 
   app.post('/api/admin/integrations/test-email', requirePerm('settings.manage'), asyncRoute(async (req, res) => {
-    const to = emailOf(req.body?.to || setting('email_admin_to', setting('org_email', 'admin@manrealestate.com')));
+    const to = emailOf(req.body?.to || setting('email_admin_to', setting('org_email', OFFICIAL_EMAIL)));
     const result = await sendEmail({
       to,
       subject: 'Test Email · Manrealestate and Logistics LLC',
-      textBody: `This is a live test email from your Manrealestate and Logistics LLC System Admin Dashboard.\n\nTimestamp: ${nowIso()}\nIf you received this, your outbound email configuration is working cleanly.`
+      textBody: `This is a live test email from your Manrealestate and Logistics LLC System Admin Dashboard.\n\nOfficial Mailbox: ${OFFICIAL_EMAIL}\nTimestamp: ${nowIso()}\nIf you received this, your outbound email configuration is working cleanly.`
     });
     audit(req.user.id, 'integration.test_email', 'settings', null, `Sent test email to ${to} via ${result.provider}.`);
     res.json({ ok: true, message: `Test email sent to ${to} via ${result.provider.toUpperCase()}!` });
+  }));
+
+  app.post('/api/admin/integrations/sync-inbox', requirePerm('enquiries.read'), asyncRoute(async (req, res) => {
+    const result = await syncGoDaddyInbox({ limit: 15 });
+    audit(req.user.id, 'integration.sync_inbox', 'enquiries', null, `Synced GoDaddy inbox: ${result.imported} new, ${result.skipped} existing.`);
+    res.json({
+      ok: true,
+      ...result,
+      message: result.imported > 0
+        ? `Imported ${result.imported} new email${result.imported === 1 ? '' : 's'} from ${OFFICIAL_EMAIL} into your Admin Dashboard.`
+        : `Inbox is up to date (${result.totalInbox} messages in mailbox).`
+    });
   }));
 
   app.post('/api/admin/integrations/test-sms', requirePerm('settings.manage'), asyncRoute(async (req, res) => {
