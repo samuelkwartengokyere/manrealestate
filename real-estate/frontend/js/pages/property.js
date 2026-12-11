@@ -77,8 +77,8 @@ export async function init() {
               </div>
             </div>
             <div style="text-align:right">
-              <div class="price" style="font-size:32px">${money(home.rentAmount, home.currency)} <small>/ month</small></div>
-              <p class="hint">Deposit ${money(home.depositAmount, home.currency)} · ${esc(labelize(home.frequency))}</p>
+              <div class="price price-note" style="font-size:22px">Flexible &amp; Negotiable</div>
+              <p class="hint">Tailored rates for families, insurers &amp; corporate stays · ${esc(labelize(home.frequency))}</p>
             </div>
           </div>
 
@@ -195,7 +195,7 @@ export async function init() {
                 </label>
               </div>
               <button class="btn btn-primary btn-block" type="submit">Submit Property Enquiry</button>
-              <a class="btn btn-line btn-sm btn-block" href="/apply.html?property=${home.id}&city=${encodeURIComponent(home.city)}&state=${encodeURIComponent(home.region || '')}&budget=${home.rentAmount}&beds=${home.bedrooms}&type=${home.type}">Open Full Housing Request Form →</a>
+              <a class="btn btn-line btn-sm btn-block" href="/apply.html?property=${home.id}&city=${encodeURIComponent(home.city)}&state=${encodeURIComponent(home.region || '')}&beds=${home.bedrooms}&type=${home.type}">Open Full Housing Request Form →</a>
               <div class="sent-thread" id="enquiry-thread"></div>
             </form>
           </div>

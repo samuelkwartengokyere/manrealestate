@@ -127,7 +127,7 @@ export function homeCard(property) {
         <span>${esc(labelize(property.type))}</span>
       </div>
       <h3>${esc(property.title)}</h3>
-      <div class="price">${money(property.rentAmount, property.currency)} <small>/ month</small></div>
+      <div class="price price-note">Flexible &amp; Negotiable <small>· Contact for rates</small></div>
       <div class="card-specs">
         <span>${property.bedrooms} Bed${property.bedrooms === 1 ? '' : 's'}</span>
         <span>${property.bathrooms} Bath${property.bathrooms === 1 ? '' : 's'}</span>
