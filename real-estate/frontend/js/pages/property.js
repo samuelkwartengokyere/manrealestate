@@ -202,7 +202,63 @@ export async function init() {
         </aside>
       </div>`;
 
-    document.title = `${home.title} · Manrealestate and Logistics LLC`;
+    document.title = `${home.title} (${home.city}${home.region ? `, ${home.region}` : ''}) | Manrealestate and Logistics LLC`;
+    const canonicalUrl = `https://manrealestateandlogisticsllc.com/property.html?id=${encodeURIComponent(home.id)}`;
+    const descText = `${home.bedrooms}-bedroom, ${home.bathrooms}-bathroom furnished ${labelize(home.type)} in ${home.city}${home.region ? `, ${home.region}` : ''}. ${(home.description || 'Move-in-ready furnished housing coordinated by Manrealestate and Logistics LLC.').slice(0, 120)}`;
+    const setMetaTag = (selector, attr, val) => {
+      let el = document.head.querySelector(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        const m = selector.match(/\[(name|property)="([^"]+)"\]/);
+        if (m) el.setAttribute(m[1], m[2]);
+        document.head.appendChild(el);
+      }
+      el.setAttribute(attr, val);
+    };
+    setMetaTag('meta[name="description"]', 'content', descText);
+    setMetaTag('meta[name="robots"]', 'content', 'index, follow, max-image-preview:large');
+    setMetaTag('meta[property="og:title"]', 'content', document.title);
+    setMetaTag('meta[property="og:description"]', 'content', descText);
+    setMetaTag('meta[property="og:url"]', 'content', canonicalUrl);
+    setMetaTag('meta[property="og:image"]', 'content', optimizeImageUrl(home.coverImage, 1100, 78) || FALLBACK_PROPERTY_IMAGE);
+    const canonEl = document.head.querySelector('link[rel="canonical"]');
+    if (canonEl) canonEl.href = canonicalUrl;
+    let ldEl = document.getElementById('property-jsonld');
+    if (!ldEl) {
+      ldEl = document.createElement('script');
+      ldEl.type = 'application/ld+json';
+      ldEl.id = 'property-jsonld';
+      document.head.appendChild(ldEl);
+    }
+    ldEl.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Residence',
+          name: home.title,
+          url: canonicalUrl,
+          description: home.description || descText,
+          image: optimizeImageUrl(home.coverImage, 1100, 78) || FALLBACK_PROPERTY_IMAGE,
+          numberOfBedrooms: home.bedrooms,
+          numberOfBathroomsTotal: home.bathrooms,
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: home.address || undefined,
+            addressLocality: home.city,
+            addressRegion: home.region || undefined,
+            addressCountry: 'US'
+          }
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://manrealestateandlogisticsllc.com/' },
+            { '@type': 'ListItem', position: 2, name: 'Properties', item: 'https://manrealestateandlogisticsllc.com/properties.html' },
+            { '@type': 'ListItem', position: 3, name: home.title, item: canonicalUrl }
+          ]
+        }
+      ]
+    });
 
     const enqForm = root.querySelector('#enquiry-form');
     enqForm.onsubmit = async (event) => {

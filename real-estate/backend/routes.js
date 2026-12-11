@@ -174,8 +174,8 @@ const DEFAULT_SITE_CONTENT = {
       a: 'Our move-in-ready affordable and luxury furnished properties are tailored for displaced families and are accessible to insurance companies, businesses, corporate teams, and individuals across the United States.'
     },
     {
-      q: 'Can I contact a property owner directly from a listing?',
-      a: 'Yes. Click any property card on the Properties page to view complete property specifications, see the owner’s details, text or call the owner directly, or send an enquiry straight from that page.'
+      q: 'How do I enquire about a listed property?',
+      a: 'Click any property card on the Properties page to view complete property specifications and location details, then submit an enquiry directly to our housing coordination team — or call, WhatsApp, or email us at manrealestate@manrealestateandlogisticsllc.com.'
     },
     {
       q: 'How does Expedited Business Transportation work?',
