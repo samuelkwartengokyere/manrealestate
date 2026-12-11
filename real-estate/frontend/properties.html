@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Properties · Manrealestate and Logistics LLC</title>
+  <link rel="icon" href="/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/system.css">
+  <link rel="stylesheet" href="/css/public.css">
+  <script>try{var t=localStorage.getItem('ih-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.documentElement.lang=localStorage.getItem('ih-lang')||'en';}catch(e){}</script>
+</head>
+<body data-page="catalog">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main">
+    <section class="page-hero-band">
+      <div class="container">
+        <p class="kicker" data-i18n="catalog.kicker">Property Portfolio</p>
+        <h1 data-i18n="catalog.title">Move-in-Ready Furnished Properties</h1>
+        <p class="section-sub" data-i18n="catalog.sub">Browse verified affordable and luxury properties. Click any property to view full details, see the owner, text the owner directly, or submit an enquiry.</p>
+
+        <div class="catalog-toolbar">
+          <div class="pill-tabs" id="programme-tabs" role="tablist" aria-label="Filter by category">
+            <button type="button" class="pill-tab on" data-prog="">All Properties</button>
+            <button type="button" class="pill-tab" data-prog="subsidised">Family &amp; Affordable</button>
+            <button type="button" class="pill-tab" data-prog="corporate">Luxury &amp; Corporate</button>
+            <button type="button" class="pill-tab" data-prog="commercial">Standard Furnished</button>
+            <button type="button" class="pill-tab" data-prog="sponsored">Insurance &amp; Partner</button>
+          </div>
+
+          <div class="catalog-sort">
+            <label for="sort-select" class="hint" style="font-weight:600">Sort by</label>
+            <select id="sort-select" aria-label="Sort properties">
+              <option value="featured">Featured First</option>
+              <option value="rent_asc">Price: Low to High</option>
+              <option value="rent_desc">Price: High to Low</option>
+              <option value="beds">Most Bedrooms</option>
+              <option value="newest">Newest Listed</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="container catalog-layout">
+      <form class="card filter-card" id="filters">
+        <div class="filter-head">
+          <h2>Filter Properties</h2>
+          <button type="button" class="filter-reset" id="reset-filters">Reset all</button>
+        </div>
+
+        <label class="field">
+          <span>Search keyword</span>
+          <input name="q" placeholder="City, neighborhood, or name">
+        </label>
+
+        <label class="field">
+          <span>US State</span>
+          <select name="state"><option value="">Any US state</option></select>
+        </label>
+
+        <label class="field">
+          <span>US City</span>
+          <select name="city"><option value="">Any US city</option></select>
+        </label>
+
+        <div class="grid-2" style="gap:10px">
+          <label class="field">
+            <span>Property type</span>
+            <select name="type">
+              <option value="">Any type</option>
+              <option value="house">House</option>
+              <option value="apartment">Apartment</option>
+              <option value="duplex">Townhome / Duplex</option>
+              <option value="studio">Studio</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Min bedrooms</span>
+            <select name="beds">
+              <option value="">Any</option>
+              <option value="1">1+</option>
+              <option value="2">2+</option>
+              <option value="3">3+</option>
+              <option value="4">4+</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Maximum monthly rent</span>
+          <input name="max" inputmode="decimal" placeholder="e.g. 3000">
+        </label>
+
+        <label class="field">
+          <span>Access feature</span>
+          <select name="accessibility">
+            <option value="">Any access</option>
+            <option value="wheelchair_entrance">Wheelchair entrance</option>
+            <option value="step_free">Step-free route</option>
+            <option value="accessible_bathroom">Accessible bathroom</option>
+            <option value="grab_rails">Grab rails</option>
+            <option value="ground_floor">Ground floor</option>
+            <option value="child_safety">Child safety</option>
+          </select>
+        </label>
+
+        <input type="hidden" name="programme" value="">
+        <input type="hidden" name="sort" value="featured">
+
+        <div>
+          <div class="filter-group-title">Quick Requirements</div>
+          <div class="check-stack">
+            <label class="check-item">
+              <input type="checkbox" name="furnished" value="1">
+              <span>Fully furnished <small>Turnkey &amp; move-in ready</small></span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" name="stepFree" value="1">
+              <span>Step-free / Ground floor <small>Verified easy entry</small></span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" name="nearTransit" value="1">
+              <span>Near transit / main routes <small>Easy commuting access</small></span>
+            </label>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit">Apply Filters</button>
+
+        <div style="padding-top:12px;border-top:1px solid var(--line);display:grid;gap:8px">
+          <p class="hint">Need a custom placement for an insurance claim or displaced family?</p>
+          <a class="btn btn-line btn-sm btn-block" href="/apply.html">Submit Housing Request →</a>
+        </div>
+      </form>
+
+      <section class="catalog-main">
+        <div class="catalog-meta-bar">
+          <strong id="count" style="font-size:15px">Loading properties…</strong>
+          <div class="active-chips" id="active-chips"></div>
+        </div>
+
+        <div class="catalog-grid" id="results"></div>
+        <div id="pager"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script type="module" src="/js/public.js"></script>
+</body>
+</html>

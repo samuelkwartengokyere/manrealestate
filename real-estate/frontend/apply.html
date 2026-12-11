@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Request Housing · Manrealestate and Logistics LLC</title>
+  <link rel="icon" href="/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/system.css"><link rel="stylesheet" href="/css/public.css">
+  <script>try{var t=localStorage.getItem('ih-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.documentElement.lang=localStorage.getItem('ih-lang')||'en';}catch(e){}</script>
+</head>
+<body data-page="apply">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main">
+    <section class="page-hero-band">
+      <div class="container">
+        <p class="kicker" data-i18n="apply.kicker">Furnished Housing Request</p>
+        <h1 data-i18n="apply.title">Tell us the housing you need.</h1>
+        <p class="section-sub" data-i18n="apply.sub">No account needed. Whether you are a displaced family, an insurance adjuster, a business, or an individual, submit your requirements and our team will sort out your housing directly.</p>
+      </div>
+    </section>
+
+    <div class="container form-page-grid">
+      <aside class="info-sidebar">
+        <div class="card info-box dark">
+          <p class="kicker" style="color:#93c5fd;margin:0">Need Immediate Placement?</p>
+          <h3 style="margin:0;font-size:22px">Speak directly with our housing team</h3>
+          <p>We coordinate affordable and luxury move-in-ready furnished homes across the United States.</p>
+          <strong style="font-size:22px"><a href="tel:+14844065788" style="text-decoration:none;color:#fff">+1 (484) 406-5788</a></strong>
+          <p class="hint">5334 Maywood Dr, Whitestown, Indiana 46075</p>
+          <div class="row-actions">
+            <a class="btn btn-emerald btn-sm" href="sms:+14844065788">Text Us</a>
+            <a class="btn btn-ghost btn-sm" href="https://wa.me/14844065788" target="_blank" rel="noreferrer">WhatsApp</a>
+          </div>
+        </div>
+        <div class="card info-box">
+          <h3 style="margin:0;font-size:17px">What happens next</h3>
+          <ul class="info-list">
+            <li><strong>1.</strong> <span>Your request goes directly to our System Admin housing desk.</span></li>
+            <li><strong>2.</strong> <span>We match available furnished residences to your city, budget, and move-in timeline.</span></li>
+            <li><strong>3.</strong> <span>Our team contacts you by phone, text, or email to finalize keys and move-in.</span></li>
+          </ul>
+        </div>
+      </aside>
+
+      <div id="apply-wrap">
+        <form id="apply" class="card form-card" novalidate>
+          <div class="progress-rail" id="steps"></div>
+
+          <!-- Step 1 -->
+          <div data-step="0" class="form-section">
+            <h3>1. Who is this housing for?</h3>
+            <div class="grid-2">
+              <label class="field">
+                <span>Client category <b class="req">*</b></span>
+                <select name="category" required>
+                  <option value="displaced_family">Displaced Family</option>
+                  <option value="insurance_company">Insurance Company / ALE Claim</option>
+                  <option value="business">Business / Corporate Relocation</option>
+                  <option value="individual">Individual</option>
+                  <option value="displaced_individual">Displaced Individual</option>
+                  <option value="special_needs">Accessibility / Special Needs</option>
+                  <option value="emergency">Emergency Housing</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Housing tier</span>
+                <select name="housingTier">
+                  <option value="any">Affordable or Luxury (Show best fit)</option>
+                  <option value="affordable">Affordable Furnished</option>
+                  <option value="luxury">Luxury / Executive Furnished</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Urgency <b class="req">*</b></span>
+                <select name="urgency" required>
+                  <option value="emergency">Immediate / Emergency (24–48 hrs)</option>
+                  <option value="high">Urgent (Within 1 week)</option>
+                  <option value="medium" selected>Standard (Within 2–4 weeks)</option>
+                  <option value="low">Flexible timeline</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Coordinating office</span>
+                <select name="branchId"></select>
+              </label>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div data-step="1" class="form-section" hidden>
+            <h3>2. Contact &amp; household details</h3>
+            <div class="grid-2">
+              <label class="field"><span>Full name <b class="req">*</b></span><input name="fullName" required placeholder="Your full name"></label>
+              <label class="field"><span>Email <b class="req">*</b></span><input name="email" type="email" required placeholder="you@example.com"></label>
+              <label class="field"><span>Phone number <b class="req">*</b></span><input name="phone" type="tel" required placeholder="+1 (555) 000-0000"></label>
+              <label class="field"><span>Organisation / Insurance company (if applicable)</span><input name="employment" placeholder="Optional company or insurer name"></label>
+              <label class="field"><span>Total occupants <b class="req">*</b></span><input name="householdSize" type="number" min="1" max="20" value="2" required></label>
+              <label class="field"><span>Adults</span><input name="adults" type="number" min="0" max="20" value="2"></label>
+              <label class="field"><span>Children</span><input name="children" type="number" min="0" max="20" value="0"></label>
+              <label class="field"><span>Current location / city</span><input name="currentHousing" placeholder="Where you or the family are staying now"></label>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div data-step="2" class="form-section" hidden>
+            <h3>3. Property requirements &amp; preferences</h3>
+            <div class="grid-2">
+              <label class="field"><span>Preferred city &amp; state <b class="req">*</b></span><input name="preferredCity" required placeholder="e.g. Whitestown, IN"></label>
+              <label class="field"><span>Property type</span>
+                <select name="preferredType">
+                  <option value="house">Single-Family House</option>
+                  <option value="apartment">Apartment</option>
+                  <option value="duplex">Townhome / Duplex</option>
+                  <option value="studio">Studio</option>
+                </select>
+              </label>
+              <label class="field"><span>Bedrooms needed <b class="req">*</b></span><input name="bedrooms" type="number" min="0" max="12" value="2" required></label>
+              <label class="field"><span>Monthly budget (USD) <b class="req">*</b></span><input name="budget" inputmode="decimal" required placeholder="e.g. 2500"></label>
+            </div>
+
+            <div>
+              <div class="filter-group-title" style="margin-bottom:8px">Select all that apply</div>
+              <div class="check-grid">
+                <label class="check-item">
+                  <input type="checkbox" name="pref" value="fully_furnished" checked>
+                  <span>Fully furnished &amp; utilities ready <small>Turnkey linens, kitchen &amp; Wi-Fi</small></span>
+                </label>
+                <label class="check-item">
+                  <input type="checkbox" name="pref" value="insurance_billing">
+                  <span>Insurance / Corporate direct billing <small>ALE claim or company invoice</small></span>
+                </label>
+                <label class="check-item">
+                  <input type="checkbox" name="pref" value="step_free_access">
+                  <span>Step-free / Ground-floor access <small>Wheelchair or mobility friendly</small></span>
+                </label>
+                <label class="check-item">
+                  <input type="checkbox" name="pref" value="pet_friendly">
+                  <span>Pet-friendly home <small>Space for family pets</small></span>
+                </label>
+                <label class="check-item">
+                  <input type="checkbox" name="pref" value="flexible_stay">
+                  <span>Flexible month-to-month stay <small>Extendable while repairs complete</small></span>
+                </label>
+                <label class="check-item">
+                  <input type="checkbox" name="needsTransport">
+                  <span>Need move-in transportation <small>Coordinate vehicle &amp; driver support</small></span>
+                </label>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>Accessibility or special housing notes</span>
+              <input name="accessibility" placeholder="Optional: ground floor, quiet room, near specific school, etc.">
+            </label>
+
+            <label class="field">
+              <span>Tell us about your situation &amp; move-in date <b class="req">*</b></span>
+              <textarea name="narrative" required minlength="10" placeholder="Share your target move-in date, expected length of stay, and anything else that helps our team sort out the right home."></textarea>
+            </label>
+
+            <label class="check-item">
+              <input type="checkbox" name="consent" required>
+              <span>I agree that <strong>Manrealestate and Logistics LLC</strong> may contact me by phone, text, or email to coordinate furnished housing options for this request. <b class="req">*</b></span>
+            </label>
+
+            <input type="hidden" name="propertyId">
+          </div>
+
+          <div class="row-actions" style="justify-content:space-between;padding-top:8px;border-top:1px solid var(--line)">
+            <button class="btn btn-line" id="back" type="button">← Back</button>
+            <button class="btn btn-primary" id="next" type="submit">Continue →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script type="module" src="/js/public.js"></script>
+</body>
+</html>

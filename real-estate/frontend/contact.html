@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact · Manrealestate and Logistics LLC</title>
+  <link rel="icon" href="/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/system.css"><link rel="stylesheet" href="/css/public.css">
+  <script>try{var t=localStorage.getItem('ih-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.documentElement.lang=localStorage.getItem('ih-lang')||'en';}catch(e){}</script>
+</head>
+<body data-page="contact">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main">
+    <section class="page-hero-band">
+      <div class="container">
+        <p class="kicker" data-i18n="contact.kicker">Contact Us</p>
+        <h1 data-i18n="contact.title">Reach Manrealestate and Logistics LLC</h1>
+        <p class="section-sub" data-i18n="contact.sub">Have a housing need, insurance placement, or urgent delivery question? Call, text, WhatsApp, or send us a message below.</p>
+      </div>
+    </section>
+
+    <div class="container form-page-grid">
+      <aside class="info-sidebar">
+        <div class="card info-box dark">
+          <p class="kicker" style="color:#93c5fd;margin:0">Headquarters</p>
+          <h3 style="margin:0;font-size:22px">Manrealestate and Logistics LLC</h3>
+          <p>5334 Maywood Dr<br>Whitestown, Indiana 46075</p>
+          <strong style="font-size:22px"><a href="tel:+14844065788" style="color:#fff;text-decoration:none">+1 (484) 406-5788</a></strong>
+          <p style="margin:0;font-size:13.5px"><a href="mailto:manrealestate@manrealestateandlogisticsllc.com" style="color:#93c5fd;text-decoration:none;word-break:break-all">manrealestate@manrealestateandlogisticsllc.com</a></p>
+          <div class="row-actions" id="company-actions">
+            <a class="btn btn-primary btn-sm" href="tel:+14844065788">Call</a>
+            <a class="btn btn-emerald btn-sm" href="sms:+14844065788">Text (SMS)</a>
+            <a class="btn btn-ghost btn-sm" href="https://wa.me/14844065788" target="_blank" rel="noreferrer">WhatsApp</a>
+          </div>
+        </div>
+        <div class="card info-box" id="contact-social-box">
+          <h3 style="margin:0;font-size:17px">Follow Us Online</h3>
+          <p class="hint">Connect with Manrealestate and Logistics LLC on social media.</p>
+          <div id="contact-social"></div>
+        </div>
+        <div class="card info-box">
+          <h3 style="margin:0;font-size:17px">Direct Services</h3>
+          <p class="hint">Need a specific service right away?</p>
+          <div class="check-stack">
+            <a class="btn btn-line btn-sm btn-block" href="/apply.html">Furnished Housing Request →</a>
+            <a class="btn btn-line btn-sm btn-block" href="/transport.html">Expedited Business Transport →</a>
+            <a class="btn btn-line btn-sm btn-block" href="/properties.html">Browse Available Properties →</a>
+          </div>
+        </div>
+      </aside>
+
+      <div id="contact-wrap">
+        <form id="contact" class="card form-card">
+          <div>
+            <h2>Send Us a Message</h2>
+            <p class="hint">Tell us what you need and our team will reach right back out.</p>
+          </div>
+          <div class="grid-2">
+            <label class="field"><span>Your name <b class="req">*</b></span><input name="name" required placeholder="Full name"></label>
+            <label class="field"><span>Email <b class="req">*</b></span><input name="email" type="email" required placeholder="you@example.com"></label>
+            <label class="field"><span>Phone number</span><input name="phone" type="tel" placeholder="+1 (555) 000-0000"></label>
+            <label class="field"><span>How can we help?</span>
+              <select name="clientType">
+                <option value="displaced_family">Furnished Housing — Displaced Family</option>
+                <option value="insurance_company">Furnished Housing — Insurance Company</option>
+                <option value="business">Business Housing or Expedited Logistics</option>
+                <option value="individual">Individual Housing Enquiry</option>
+                <option value="general">General Question</option>
+              </select>
+            </label>
+          </div>
+          <input type="hidden" name="branchId" value="">
+          <label class="field"><span>Subject <b class="req">*</b></span><input name="subject" required placeholder="Brief summary of your request"></label>
+          <label class="field"><span>Message <b class="req">*</b></span><textarea name="message" required placeholder="Tell us how Manrealestate and Logistics LLC can help you today."></textarea></label>
+
+          <div class="check-grid">
+            <label class="check-item">
+              <input type="checkbox" name="callback">
+              <span>Call me back <small>Speak with our team by phone</small></span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" name="smsOptIn" checked>
+              <span>Text / SMS reply OK <small>Fast updates to my phone</small></span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" name="needsTransport">
+              <span>Includes freight / transport <small>Route or delivery assistance</small></span>
+            </label>
+          </div>
+
+          <button class="btn btn-primary btn-lg" type="submit">Send Message</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer id="site-footer"></footer>
+  <script type="module" src="/js/public.js"></script>
+</body>
+</html>
