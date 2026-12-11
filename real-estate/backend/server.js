@@ -68,6 +68,9 @@ app.get(['/admin', '/admin/', '/admin-access', '/admin-access/'], (req, res) => 
 });
 
 app.use('/media', express.static(publicMediaDir, { maxAge: '7d' }));
+app.use('/media', (req, res) => {
+  res.status(404).send('Media file not found.');
+});
 app.use(express.static(root, {
   extensions: ['html'],
   setHeaders: (res, filePath) => {
@@ -77,7 +80,11 @@ app.use(express.static(root, {
   }
 }));
 app.use((req, res) => {
-  res.status(404).sendFile(path.join(root, '404.html'));
+  const notFoundPage = path.join(root, '404.html');
+  if (fs.existsSync(notFoundPage)) {
+    return res.status(404).sendFile(notFoundPage);
+  }
+  res.status(404).send('Not found');
 });
 
 if (!isVercel && require.main === module) {

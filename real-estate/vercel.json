@@ -1,16 +1,51 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
+  "outputDirectory": "frontend",
   "functions": {
     "api/index.js": {
       "maxDuration": 30,
-      "includeFiles": "{backend/**,frontend/**,supabase/**}"
+      "includeFiles": "{backend/**,supabase/**}"
     }
   },
-  "rewrites": [
+  "headers": [
     {
       "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api",
       "destination": "/api/index.js"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/media/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/admin",
+      "destination": "/login.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/login.html"
+    },
+    {
+      "source": "/admin-access",
+      "destination": "/login.html"
+    },
+    {
+      "source": "/admin-access/",
+      "destination": "/login.html"
     }
   ]
 }
