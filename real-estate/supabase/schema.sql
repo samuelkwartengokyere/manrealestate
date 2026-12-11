@@ -409,10 +409,11 @@ INSERT INTO public.settings (key, value) VALUES
   ('org_phone', '+1 (484) 406-5788'),
   ('org_email', 'manrealestate@manrealestateandlogisticsllc.com'),
   ('org_whatsapp', '+14844065788'),
-  ('email_from_name', 'Manrealestate and Logistics LLC'),
+  ('email_from_name', 'Man Real Estate'),
   ('email_from_address', 'manrealestate@manrealestateandlogisticsllc.com'),
   ('email_admin_to', 'manrealestate@manrealestateandlogisticsllc.com'),
   ('email_reply_to', 'manrealestate@manrealestateandlogisticsllc.com'),
+  ('email_provider', 'smtp'),
   ('smtp_host', 'smtp.office365.com'),
   ('smtp_port', '587'),
   ('smtp_secure', 'false'),
@@ -422,6 +423,7 @@ INSERT INTO public.settings (key, value) VALUES
 ON CONFLICT (key) DO UPDATE SET
   value = CASE
     WHEN public.settings.value IN ('', 'info@manrealestate.com', 'admin@manrealestate.com', 'samfine@gmail.com', 'smtp.gmail.com')
+      OR (public.settings.key = 'email_from_name' AND public.settings.value = 'Manrealestate and Logistics LLC')
       OR (public.settings.key = 'smtp_port' AND public.settings.value = '465' AND EXISTS (
         SELECT 1 FROM public.settings s2 WHERE s2.key = 'smtp_host' AND s2.value = 'smtp.office365.com'
       ))

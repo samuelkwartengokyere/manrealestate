@@ -56,7 +56,7 @@ function getIntegrationConfig({ maskSecrets = false } = {}) {
     email: {
       enabled: emailEnabled,
       provider: getSetting('email_provider', 'EMAIL_PROVIDER', 'smtp'),
-      fromName: getSetting('email_from_name', 'EMAIL_FROM_NAME', getSetting('org_name', null, 'Manrealestate and Logistics LLC')),
+      fromName: getSetting('email_from_name', 'EMAIL_FROM_NAME', 'Man Real Estate'),
       fromAddress: getSetting('email_from_address', 'EMAIL_FROM_ADDRESS', OFFICIAL_EMAIL),
       adminTo: getSetting('email_admin_to', 'EMAIL_ADMIN_TO', OFFICIAL_EMAIL),
       replyTo: getSetting('email_reply_to', 'EMAIL_REPLY_TO', OFFICIAL_EMAIL),
@@ -208,7 +208,7 @@ function sendViaSmtp({ host, port, secure, user, pass, fromName, fromAddress, to
         await cmd('DATA', [354]);
         const safeSubj = String(subject || '').replace(/[\r\n]+/g, ' ');
         const msg = [
-          `From: "${String(fromName || 'Manrealestate and Logistics LLC').replace(/"/g, '')}" <${fromAddress}>`,
+          `From: "${String(fromName || 'Man Real Estate').replace(/"/g, '')}" <${fromAddress}>`,
           `To: <${to}>`,
           replyTo ? `Reply-To: <${replyTo}>` : null,
           `Subject: ${safeSubj}`,

@@ -1175,10 +1175,11 @@ function migrate() {
     ['supabase_service_role_key', process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || ''],
     ['supabase_enabled', process.env.SUPABASE_ENABLED || ''],
     ['supabase_auto_sync', process.env.SUPABASE_AUTO_SYNC || ''],
-    ['email_from_name', process.env.EMAIL_FROM_NAME || 'Manrealestate and Logistics LLC'],
+    ['email_from_name', process.env.EMAIL_FROM_NAME || 'Man Real Estate'],
     ['email_from_address', process.env.EMAIL_FROM_ADDRESS || officialEmail],
     ['email_reply_to', process.env.EMAIL_REPLY_TO || officialEmail],
     ['email_admin_to', process.env.EMAIL_ADMIN_TO || officialEmail],
+    ['email_provider', process.env.EMAIL_PROVIDER || 'smtp'],
     ['smtp_host', process.env.SMTP_HOST || 'smtp.office365.com'],
     ['smtp_port', process.env.SMTP_PORT || '587'],
     ['smtp_secure', process.env.SMTP_SECURE || 'false'],
@@ -1197,6 +1198,10 @@ function migrate() {
       run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [k, v]);
     }
   });
+  // Apply requested Sender Name & Office 365 STARTTLS settings
+  run(
+    "UPDATE settings SET value = 'Man Real Estate' WHERE key = 'email_from_name' AND (value = '' OR value = 'Manrealestate and Logistics LLC')"
+  );
   // Ensure any previously seeded legacy email addresses are upgraded to the official GoDaddy email
   ['org_email', 'email_from_address', 'email_reply_to', 'email_admin_to', 'smtp_user', 'imap_user'].forEach((k) => {
     run(

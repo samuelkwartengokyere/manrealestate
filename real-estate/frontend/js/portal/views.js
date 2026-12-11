@@ -1885,17 +1885,17 @@ export async function settings(root, ctx) {
             </label>
 
             <div class="grid-2">
-              <label class="field"><span>From Name</span><input name="email_from_name" value="${esc(em.fromName || 'Manrealestate and Logistics LLC')}"></label>
-              <label class="field"><span>From Email Address</span><input name="email_from_address" type="email" value="${esc(em.fromAddress || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
+              <label class="field"><span>Sender Name</span><input name="email_from_name" value="${esc(em.fromName || 'Man Real Estate')}"></label>
+              <label class="field"><span>Sender Email Address</span><input name="email_from_address" type="email" value="${esc(em.fromAddress || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
               <label class="field"><span>Admin Alert Recipient Email</span><input name="email_admin_to" type="email" value="${esc(em.adminTo || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
               <label class="field"><span>Reply-To Email</span><input name="email_reply_to" type="email" value="${esc(em.replyTo || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
             </div>
 
             <div class="grid-2">
-              <label class="field"><span>SMTP Host</span><input name="smtp_host" value="${esc(em.smtpHost || 'smtp.office365.com')}" placeholder="smtp.office365.com or smtpout.secureserver.net"></label>
-              <label class="field"><span>SMTP Port</span><input name="smtp_port" type="number" value="${em.smtpPort || 587}" placeholder="587 (STARTTLS) or 465 (SSL)"></label>
-              <label class="field"><span>SMTP / GoDaddy Email Username</span><input name="smtp_user" value="${esc(em.smtpUser || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
-              <label class="field"><span>GoDaddy Email Password / App Password</span><input name="smtp_pass" type="password" placeholder="${em.hasSmtpPass ? 'Saved (leave blank to keep)' : 'Enter GoDaddy mailbox password'}"></label>
+              <label class="field"><span>SMTP Host</span><input name="smtp_host" value="${esc(em.smtpHost || 'smtp.office365.com')}" placeholder="smtp.office365.com"></label>
+              <label class="field"><span>SMTP Port (587 = STARTTLS, 465 = SSL)</span><input name="smtp_port" type="number" value="${em.smtpPort || 587}" placeholder="587"></label>
+              <label class="field"><span>SMTP Auth Username</span><input name="smtp_user" value="${esc(em.smtpUser || 'manrealestate@manrealestateandlogisticsllc.com')}" placeholder="manrealestate@manrealestateandlogisticsllc.com"></label>
+              <label class="field"><span>SMTP Auth Password</span><input name="smtp_pass" type="password" placeholder="${em.hasSmtpPass ? 'Saved (leave blank to keep)' : 'Enter GoDaddy mailbox password'}"></label>
             </div>
 
             <div class="grid-2">
@@ -2133,12 +2133,16 @@ export async function settings(root, ctx) {
       const f = root.querySelector('#cfg-email');
       if (!f) return;
       f.elements.email_provider.value = 'smtp';
+      f.elements.email_from_name.value = 'Man Real Estate';
+      f.elements.email_from_address.value = 'manrealestate@manrealestateandlogisticsllc.com';
+      f.elements.email_admin_to.value = 'manrealestate@manrealestateandlogisticsllc.com';
+      f.elements.email_reply_to.value = 'manrealestate@manrealestateandlogisticsllc.com';
       f.elements.smtp_host.value = 'smtp.office365.com';
       f.elements.smtp_port.value = '587';
       f.elements.imap_host.value = 'outlook.office365.com';
       f.elements.imap_port.value = '993';
       f.elements.smtp_user.value = 'manrealestate@manrealestateandlogisticsllc.com';
-      ctx.toast('GoDaddy Microsoft 365 settings filled in — enter your mailbox password and click Save.');
+      ctx.toast('GoDaddy Microsoft 365 (STARTTLS, Port 587) settings filled in — enter your mailbox password and click Save.');
     });
 
     root.querySelector('#preset-godaddy-ws')?.addEventListener('click', () => {
